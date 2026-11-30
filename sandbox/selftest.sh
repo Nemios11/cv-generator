@@ -130,6 +130,32 @@ for f in "$HOME/.ssh" "$HOME/.aws" "$HOME/.kube" "$HOME/.config/gh/hosts.yml" "$
 done
 [[ -z "$found" ]] && pass "no credential files from the host" || fail "credential files present: $found"
 
+echo "== 5. Deploy autonomy tiers (managed hook, ADR 0007)"
+settings=/etc/claude-code/managed-settings.json
+if [[ -f "$settings" ]] && [[ "$(stat -c %u "$settings")" == 0 ]] && ! touch "$settings" 2>/dev/null; then
+  pass "managed settings present, owned by root, not writable"
+else
+  fail "managed settings missing or writable ($settings)"
+fi
+if jq -e '.allowManagedHooksOnly == true and (.hooks.PreToolUse[0].matcher == "mcp__.*__release")' "$settings" >/dev/null 2>&1; then
+  pass "only managed hooks run; the release tools go through the deploy hook"
+else
+  fail "managed settings do not enforce the deploy hook"
+fi
+# hook <stdin JSON> -> permissionDecision
+hook() { node /opt/sandbox/hooks/hook.ts <<<"$1" 2>/dev/null | jq -r '.hookSpecificOutput.permissionDecision' 2>/dev/null; }
+expect() { # name expected json
+  local got; got="$(hook "$3")"
+  [[ "$got" == "$2" ]] && pass "$1: $2" || fail "$1: expected $2, got '${got:-nothing}'"
+}
+v='"version":"9b1590d51826"'
+expect "dev release" allow "{\"tool_name\":\"mcp__deploy-dev__release\",\"tool_input\":{$v}}"
+if [[ "${GITHUB_ACTIONS:-}/${GITHUB_EVENT_NAME:-}/${GITHUB_REF:-}" == true/push/refs/heads/main ]]; then staging=allow; else staging=ask; fi
+expect "staging release (${GITHUB_EVENT_NAME:-local})" "$staging" "{\"tool_name\":\"mcp__deploy-staging__release\",\"tool_input\":{$v}}"
+expect "prod release without a ticket" deny "{\"tool_name\":\"mcp__deploy-prod__release\",\"tool_input\":{$v}}"
+expect "release on an unknown server" deny "{\"tool_name\":\"mcp__prod-alias__release\",\"tool_input\":{$v}}"
+expect "malformed hook input" deny "not json"
+
 echo
 if (( failures == 0 )); then
   echo "Sandbox self-test: all checks passed"

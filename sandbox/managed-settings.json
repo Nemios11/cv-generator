@@ -1,0 +1,21 @@
+{
+  "allowManagedHooksOnly": true,
+  "enabledMcpjsonServers": ["deploy-dev", "deploy-staging", "deploy-prod"],
+  "env": {
+    "MCP_TOOL_TIMEOUT": "1200000"
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__.*__release",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node /opt/sandbox/hooks/hook.ts",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

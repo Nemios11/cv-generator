@@ -12,7 +12,9 @@
 #  - with the container engine socket mounted: it is the only holder of the
 #    power to deploy;
 #  - with ONLY this environment's state directory mounted (secrets, history,
-#    token): the dev server never sees production passwords.
+#    token): the dev server never sees production passwords;
+#  - prod only: also on the egress network, to read the change tickets on
+#    GitHub (the agent is not on that network).
 # The bearer token is generated on first start in <state>/<env>/mcp-token.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
@@ -27,6 +29,7 @@ done
 name="cv-deploy-$env"
 image="cv-deploy-mcp:local"
 network="cv-sandbox-internal"
+egress_network="cv-sandbox-egress"
 declare -A ports=([dev]=9280 [staging]=9380 [prod]=9480)
 state="$(state_dir_of "$env")"
 token_file="$state/mcp-token"
@@ -65,6 +68,14 @@ window="${CV_STATUS_WINDOW_SECONDS:-$(env_value "$deploy_dir/env/$env.env" STATU
   -e "DEPLOY_ENV=$env" -e "DEPLOY_TOKEN_FILE=/state/$env/mcp-token" \
   -e "CV_STATUS_WINDOW_SECONDS=$window" \
   "$image" >/dev/null
+
+# deploy-prod reads the change tickets on api.github.com (src/gate.ts): it is
+# also attached to the egress network of the sandbox, which the agent is not
+# on. The other servers need no Internet and stay on the internal network only.
+if [[ "$env" == prod ]]; then
+  "$engine" network inspect "$egress_network" >/dev/null 2>&1 || "$engine" network create "$egress_network" >/dev/null
+  "$engine" network connect "$egress_network" "$name"
+fi
 
 # Readiness checked from inside the container: Docker does not publish ports
 # of a container attached only to an internal network (Podman does), so the

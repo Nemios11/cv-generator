@@ -110,11 +110,11 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
           npx playwright test tests/auth.spec.ts
-      - name: Deploy MCP server (typecheck, then status through MCP from the sandbox network)
+      - name: Deploy MCP server (typecheck, gate tests, then status through MCP from the sandbox network)
         env:
           CV_STATUS_WINDOW_SECONDS: "15"
         run: |
-          (cd deploy/mcp && npm ci --no-audit --no-fund && npm run check)
+          (cd deploy/mcp && npm ci --no-audit --no-fund && npm run check && npm test)
           bash deploy/mcp/start.sh staging --build
           # The client runs where the agent would: on the internal network only.
           DEPLOY_TOKEN="$(cat ~/.config/cv-generator-deploy/staging/mcp-token)" \

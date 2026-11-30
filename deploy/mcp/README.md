@@ -55,7 +55,9 @@ fidato, quindi gli si dà il potere minimo e lo si esercita per suo conto in un 
 | File | Ruolo |
 |---|---|
 | `src/server.ts` | Il server: autenticazione, i tre strumenti, log di audit |
-| `src/gate.ts` | Controllo del rilascio in produzione lato server (oggi rifiuta sempre, vedi sotto) |
+| `src/gate.ts` | Controllo del ticket di produzione, usato dal server e dall'hook |
+| `src/hook.ts` | Hook `PreToolUse` della sandbox: i livelli di autonomia per ambiente |
+| `src/gate.test.ts` | Test del controllo e dei livelli (`npm test`) |
 | `src/client.ts` | Client minimo per chiamare un server a mano, come fa l'agent |
 | `Containerfile` | Immagine: Node, gli script di deploy, CLI Docker e Compose verificati con checksum |
 | `start.sh` | Avvia o ferma il server di un ambiente |
@@ -98,7 +100,8 @@ container: è la credenziale più potente del sistema. Per questo:
   sandbox lo verifica: *no container engine socket*);
 - il server è codice nostro, piccolo e revisionato, non un agent;
 - il container del server è irrigidito come gli altri: sola lettura, nessuna capability, memoria
-  limitata, nessuna uscita verso Internet (è solo sulla rete interna).
+  limitata, nessuna uscita verso Internet (è solo sulla rete interna). Fa eccezione `deploy-prod`,
+  che deve leggere i ticket su GitHub (sezione 7).
 
 ### 3. Argomenti validati, nessuna shell
 `version` deve corrispondere a `^[0-9a-f]{12}$`, e lo controllano sia lo schema MCP sia `stack.sh`.
@@ -174,18 +177,76 @@ versione difettosa. Cronologia reale della prova:
 Le prime tre righe sono comandi dati a mano, le ultime due chiamate MCP: stesso percorso, stessa
 cronologia. La colonna "chi" registra chi ha agito.
 
-### 7. Produzione: chiusa finché il controllo non esiste
-In `deploy-prod` lo strumento `release` richiede anche `ticket`, il numero della issue *change*.
-Il server lo verifica **lui stesso** (`src/gate.ts`), indipendentemente da eventuali hook del client:
-un client modificato o senza hook non aggira il controllo. La verifica dell'autorizzazione del
-release manager (etichetta `release-approved`) arriva nella parte 3. Fino ad allora il controllo
-**rifiuta sempre** (*fail closed*): se non si può dimostrare che un rilascio in produzione è
-autorizzato, non si fa. Prova:
+### 7. Livelli di autonomia per ambiente
+Il requisito del corso: *libera in dev, intermedia in staging, autorizzata dal release manager in prod,
+con un hook che lo impone*. Una regola dei permessi di Claude Code nomina il server e lo strumento, non
+gli argomenti: è per questo che ci sono tre server. La lista degli strumenti consentiti distingue
+staging da prod, e l'hook decide sul singolo `release`.
+
+| Ambiente | Strumenti consentiti al job | Cosa succede a `release` | Chi approva |
+|---|---|---|---|
+| dev | `release`, `status`, `rollback` | l'hook lo consente | nessuno |
+| staging | `release`, `status`, `rollback` | l'hook chiede conferma; lo consente se il job parte da un push su `main` | l'ingegnere, oppure il merge approvato |
+| prod | `status`, `rollback` | negato, salvo che l'hook lo consenta | il release manager, con il ticket |
+
+**L'hook** (`src/hook.ts`) è un hook `PreToolUse` di Claude Code. Claude Code lo esegue prima di ogni
+chiamata a uno strumento `mcp__*__release`, gli passa nome e argomenti in JSON, e l'hook risponde
+`allow`, `ask` o `deny`.
+- È dichiarato nelle **impostazioni gestite** dell'immagine della sandbox
+  (`/etc/claude-code/managed-settings.json`, file `sandbox/managed-settings.json`). Sono il livello più
+  alto delle impostazioni di Claude Code: quelle del progetto o dell'utente non le possono sovrascrivere.
+- Con `allowManagedHooksOnly` girano **solo** gli hook gestiti. Un agent che scrive un suo hook in
+  `.claude/settings.json` non ottiene niente.
+- Il file è di root, in un filesystem di sola lettura: l'agent non lo può modificare (lo verifica
+  l'autotest della sandbox, sezione 5).
+- Le variabili della pipeline (`GITHUB_EVENT_NAME`, `GITHUB_REF`) le legge da `/proc/1/environ`, cioè
+  dall'ambiente con cui `agent.sh` ha avviato il container. Le impostazioni del progetto possono
+  aggiungere variabili a Claude Code, ma non cambiare l'ambiente di un processo già partito.
+- Per leggere il ticket usa `curl` con proxy e certificati fissi e senza variabili d'ambiente: un
+  `HTTPS_PROXY` impostato dall'agent non lo devia verso una risposta falsa.
+
+**Perché in prod `release` non è nella lista.** In modalità `dontAsk` Claude Code rifiuta ogni chiamata
+che altrimenti chiederebbe conferma, ma esegue una chiamata che un hook `PreToolUse` approva. Con
+`release` fuori dalla lista, quindi, l'`allow` dell'hook è l'**unica** strada. Se l'hook non gira, va
+in errore o scade, il rilascio è negato: la produzione **fallisce chiusa**. `rollback` resta nella
+lista perché è una procedura approvata in anticipo.
+
+**Il ticket di modifica** è una issue di questo repository, aperta con il modello *Change ticket*. Il
+controllo (`src/gate.ts`) la legge con l'API di GitHub e la accetta solo se:
+1. è una issue, non una PR, ed è **aperta**;
+2. il **titolo nomina una sola versione**, quella del rilascio;
+3. ha l'etichetta **`release-approved`**;
+4. l'**ultima volta** che l'etichetta è stata aggiunta, l'ha aggiunta un release manager
+   (`RELEASE_MANAGERS` in `deploy/env/prod.env`);
+5. il titolo **non è cambiato dopo** l'approvazione. Senza questa regola si potrebbe rinominare un
+   ticket approvato con un'altra versione.
+
+Il server rifiuta inoltre un ticket già usato da un rilascio riuscito: un ticket vale per un solo
+rilascio. Nel dubbio la risposta è no: GitHub irraggiungibile, una risposta inattesa o
+un'impostazione mancante bloccano il rilascio.
+
+**Due controlli, nello stesso codice.** `gate.ts` gira in due posti:
+- **nell'hook**, dentro la sandbox, che ferma l'agent prima che la chiamata parta;
+- **nel server `deploy-prod`**, che è l'ultimo punto prima dell'azione e non dipende da come è
+  configurato il client. Un client modificato, senza hook, o un hook ingannato non bastano.
+
+Il server di prod è l'unico collegato anche alla rete con uscita della sandbox (`cv-sandbox-egress`),
+per leggere i ticket su `api.github.com`. L'agent non è su quella rete. Prova reale, dall'hook nella
+sandbox, con il numero di una PR:
 ```json
-{"released": false, "reason": "ticket #7 for 9b1590d51826 cannot be verified yet: the production gate is not configured, so production releases are refused (fail closed)"}
+{"permissionDecision": "deny", "permissionDecisionReason": "prod: release refused, ticket #4 is a pull request, not a change ticket"}
 ```
-`status` e `rollback` non passano dal controllo: in produzione tornare indietro deve essere sempre
-possibile, ed è il motivo per cui il rollback è l'azione più provata.
+
+**Staging dalla pipeline.** Il workflow `.github/workflows/deploy-staging.yml` gira a ogni push su
+`main`. Dà all'agent solo il token di `deploy-staging`, generato sul runner e distrutto con lui, e
+consente solo i tre strumenti di staging, in `dontAsk`. L'agent rilascia, chiama `status` e fa rollback
+se un endpoint supera l'1% di 5xx. Poi il job verifica l'esito **da sé**, con `stack.sh status` e la
+cronologia, senza fidarsi di ciò che l'agent scrive. Staging nasce vuoto sul runner, quindi la
+pipeline rilascia prima la versione che era su `main` prima del push: così il rollback ha una versione
+a cui tornare, come in uno staging che dura nel tempo. Il workflow resta inattivo finché non esiste il
+segreto `CLAUDE_CODE_OAUTH_TOKEN`. `sandbox/check-agent-workflow.sh` controlla su ogni PR che il
+workflow non si allarghi: solo push su `main`, solo il token di staging, solo i tre strumenti,
+`dontAsk`, nessun environment.
 
 ### 8. Audit
 Ogni chiamata produce una riga JSON nel log del server (`podman logs cv-deploy-dev`): richiesta,
@@ -210,9 +271,20 @@ bash sandbox/agent.sh --deploy dev -- claude -p "Rilascia <versione> in dev e ve
 Dal PC il server è raggiungibile anche su `127.0.0.1:9280` (dev), `9380` (staging), `9480` (prod),
 ma solo con Podman: Docker non pubblica le porte di un container collegato solo a una rete interna.
 
-Claude Code nella sandbox chiede l'approvazione dei server di `.mcp.json` la prima volta, in modalità
-interattiva. Nei job automatici l'approvazione e i permessi sugli strumenti si fissano con le
-impostazioni gestite: è la parte 3.
+I tre server di `.mcp.json` sono approvati dalle impostazioni gestite dell'immagine della sandbox
+(`enabledMcpjsonServers`), anche nei job senza interazione.
+
+```bash
+# staging come in CI, ma a mano: senza le variabili della pipeline l'hook chiede conferma
+bash deploy/mcp/start.sh staging --build
+bash sandbox/agent.sh --no-github --deploy staging -- claude
+
+# produzione: release fuori dalla lista, l'hook lo consente solo con un ticket approvato
+bash deploy/mcp/start.sh prod --build
+bash sandbox/agent.sh --no-github --deploy prod -- claude -p \
+  "Release 9b1590d51826 to prod with change ticket #12, then call status" \
+  --allowedTools "mcp__deploy-prod__status,mcp__deploy-prod__rollback" --permission-mode dontAsk
+```
 
 ## Limiti noti
 - **Il socket non è limitato a un ambiente.** In locale tutti e tre gli ambienti sono sullo stesso
@@ -223,6 +295,11 @@ impostazioni gestite: è la parte 3.
   server. Token brevi (per esempio firmati per un solo job) sarebbero il passo successivo.
 - **Chiamate lunghe.** `status` può durare più di 5 minuti. Il client deve accettare chiamate lunghe
   (il nostro client usa 30 minuti di timeout).
+- **Le variabili della pipeline sono fidate.** In staging l'hook si fida di `GITHUB_EVENT_NAME` e
+  `GITHUB_REF`, che `agent.sh` passa dal runner. In locale chi lancia `agent.sh` può impostarle: è
+  l'ingegnere, cioè chi approverebbe comunque. La produzione non dipende da queste variabili.
+- **Il ticket si legge senza autenticazione.** Il repository è pubblico e l'API di GitHub concede
+  60 richieste all'ora per indirizzo, sufficienti per qualche rilascio.
 - **Lock orfano.** Se `stack.sh` viene ucciso con `kill -9`, la cartella `lock` resta e blocca il
   rilascio successivo, con un messaggio che dice quale cartella rimuovere.
 
@@ -236,8 +313,10 @@ impostazioni gestite: è la parte 3.
 6. Perché il rollback non prende la versione come argomento?
 7. Cosa impedisce a due rollback di fila di tornare alla versione difettosa?
 8. Perché il controllo della produzione sta anche nel server, oltre che nell'hook del client?
-9. Cosa succede oggi a un `release` in prod, e perché è il comportamento giusto?
+9. Perché in prod `release` non è nella lista degli strumenti consentiti, se l'hook può approvarlo?
 10. Qual è la credenziale più pericolosa di tutto il sistema, e dove si trova?
+11. Perché il controllo rifiuta un ticket il cui titolo è cambiato dopo l'approvazione?
+12. Perché l'hook legge le variabili della pipeline da `/proc/1/environ` e non dal suo ambiente?
 
 <details>
 <summary>Risposte</summary>
@@ -258,7 +337,11 @@ impostazioni gestite: è la parte 3.
 7. La regola esclude le versioni già oggetto di un rollback.
 8. L'hook gira nel client, che è nell'ambiente dell'agent. Il server è l'ultimo punto prima
    dell'azione e non dipende dalla configurazione del client.
-9. Viene rifiutato, perché l'autorizzazione non si può ancora verificare. Nel dubbio la produzione
-   resta chiusa (*fail closed*), mentre rollback e stato restano disponibili.
+9. Perché così l'`allow` dell'hook è l'unica strada: se l'hook non gira o fallisce, `dontAsk` nega
+   la chiamata. La produzione resta chiusa (*fail closed*), mentre rollback e stato restano disponibili.
 10. Il socket del motore dei container: si trova solo nei container dei server MCP.
+11. L'approvazione riguarda una versione precisa. Chi rinomina un ticket approvato potrebbe
+    rilasciare un'altra versione senza una nuova approvazione.
+12. L'agent può aggiungere variabili a Claude Code con le impostazioni del progetto (`env`), e
+    l'hook le erediterebbe. L'ambiente iniziale del processo 1 lo fissa `agent.sh` e non cambia.
 </details>

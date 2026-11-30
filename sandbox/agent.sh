@@ -81,7 +81,7 @@ if ((build)) || ! image_exists "$image_proxy"; then
   "$engine" build -t "$image_proxy" -f "$host_path/sandbox/proxy/Containerfile" "$host_path/sandbox/proxy"
 fi
 if ((build)) || ! image_exists "$image_agent"; then
-  "$engine" build -t "$image_agent" -f "$host_path/sandbox/Containerfile" "$host_path/sandbox"
+  "$engine" build -t "$image_agent" -f "$host_path/sandbox/Containerfile"     --build-context "deploy=$host_path/deploy" "$host_path/sandbox"
 fi
 
 # 2. Networks: the agent sits only on the internal one (no route outside);
@@ -148,6 +148,12 @@ for e in "${deploy_envs[@]}"; do
     export "$var=$(tr -d '[:space:]' < "$token_file")"
   fi
   env_args+=(-e "$var")
+done
+
+# Pipeline identity, read by the deploy hook (staging is allowed without asking
+# only from the pipeline on main). Names and refs, no secrets.
+for v in GITHUB_ACTIONS GITHUB_EVENT_NAME GITHUB_REF GITHUB_RUN_ID GITHUB_SHA; do
+  [[ -n "${!v:-}" ]] && env_args+=(-e "$v")
 done
 
 # 5. Workspace.

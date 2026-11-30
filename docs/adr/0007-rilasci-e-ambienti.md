@@ -1,6 +1,6 @@
 # ADR 0007 — Rilasci e ambienti
 
-- **Stato:** in corso (parti 1 e 2 di 4: immagini e ambienti, deploy via MCP)
+- **Stato:** in corso (parti 1, 2 e 3 di 4: immagini e ambienti, deploy via MCP, livelli di autonomia)
 - **Data:** 2026-11-26
 
 ## Contesto
@@ -74,8 +74,38 @@ e Keycloak, e l'applicazione girava dall'IDE. Questa prima parte crea ciò che s
   - una catena di Spring Security dedicata apre quella porta e nient'altro;
   - un client di servizio Keycloak (`cv-synthetic`) genera traffico sintetico di sola lettura
     attraverso l'entry point.
-- Produzione: `release` richiede un ticket e il server lo verifica da sé. Finché la verifica della
-  parte 3 non esiste, rifiuta sempre (*fail closed*). `status` e `rollback` sono sempre consentiti.
+- Produzione: `release` richiede un ticket e il server lo verifica da sé (parte 3). `status` e
+  `rollback` sono sempre consentiti.
+
+### Livelli di autonomia (parte 3)
+| Ambiente | Strumenti consentiti | `release` | Chi approva |
+|---|---|---|---|
+| dev | `release`, `status`, `rollback` | consentito dall'hook | nessuno |
+| staging | `release`, `status`, `rollback` | l'hook chiede; consentito dalla pipeline su `main` | l'ingegnere o il merge approvato |
+| prod | `status`, `rollback` | negato, salvo `allow` dell'hook | il release manager, con il ticket |
+
+- **Hook `PreToolUse`** (`deploy/mcp/src/hook.ts`) su ogni strumento `mcp__*__release`, dichiarato
+  nelle impostazioni gestite dell'immagine della sandbox (`/etc/claude-code/managed-settings.json`),
+  con `allowManagedHooksOnly`. Il file è di root e il filesystem è in sola lettura. Un server con un
+  nome sconosciuto viene negato.
+- **Prod fallisce chiusa:** `release` non è nella lista, quindi in `dontAsk` solo l'`allow`
+  dell'hook lo fa passare. Se l'hook non gira, il rilascio è negato.
+- **Ticket di modifica = issue GitHub** (modello *Change ticket*). È valido se è aperto, se il titolo
+  nomina solo quella versione, se ha l'etichetta `release-approved` aggiunta per ultimo da un release
+  manager (`RELEASE_MANAGERS` in `deploy/env/prod.env`) e se il titolo non è cambiato dopo
+  l'approvazione. Ogni dubbio è un no.
+- **Lo stesso controllo** (`deploy/mcp/src/gate.ts`) gira nell'hook e nel server `deploy-prod`. Il
+  server rifiuta anche un ticket già usato da un rilascio riuscito. `deploy-prod` è l'unico server
+  collegato alla rete con uscita, per leggere i ticket su `api.github.com`.
+- **Staging dalla pipeline** (`.github/workflows/deploy-staging.yml`, a ogni push su `main`):
+  - la pipeline rilascia prima la versione precedente di `main`, poi l'agent, nella sandbox, rilascia
+    la nuova, chiama `status` e fa rollback sopra l'1% di 5xx;
+  - solo il token di staging (generato sul runner), solo i tre strumenti di staging, `dontAsk`;
+  - il job verifica l'esito da sé e fallisce se c'è stato un rollback;
+  - è inattivo finché non esiste il segreto `CLAUDE_CODE_OAUTH_TOKEN`;
+  - `sandbox/check-agent-workflow.sh` impedisce che il workflow si allarghi.
+- L'hook legge le variabili della pipeline da `/proc/1/environ`, che l'agent non può cambiare, e
+  chiama GitHub con proxy e certificati fissi.
 
 ### Verifiche
 | Cosa | Verifica |
@@ -84,6 +114,9 @@ e Keycloak, e l'applicazione girava dall'IDE. Questa prima parte crea ciò che s
 | Il login funziona attraverso l'entry point | `tests/auth.spec.ts` con `E2E_BASE_URL` |
 | Metriche solo sulla porta di management | `ManagementPortIntegrationTest` |
 | Tutto il percorso su ogni PR | job CI *Release images*: build, staging, smoke, login, `status` via MCP dalla rete della sandbox |
+| Controllo del ticket e livelli | `npm test` in `deploy/mcp` (nel job *Release images*) |
+| Impostazioni gestite e decisioni dell'hook nell'immagine | autotest della sandbox, sezione 5 |
+| Il workflow di staging non si allarga | `sandbox/check-agent-workflow.sh` |
 
 ## Alternative considerate
 - **Versioni semantiche (1.4.2):** vanno gestite a mano e non dicono quale codice contengono. Si
@@ -106,6 +139,12 @@ e Keycloak, e l'applicazione girava dall'IDE. Questa prima parte crea ciò che s
   container sulla rete interna è raggiungibile solo dalla sandbox.
 - **Logica di deploy nel server (TypeScript):** il rollback a mano e quello dell'agent sarebbero due
   percorsi diversi, e se ne proverebbe uno solo.
+- **Ticket come PR di rilascio o tag firmato:** una issue con un'etichetta è più semplice da leggere
+  via API, e l'etichetta la può mettere solo chi ha accesso in scrittura al repository.
+- **Environment GitHub con approvatori obbligatori:** l'approvazione resterebbe dentro GitHub Actions,
+  mentre la produzione qui è sul PC; inoltre l'ADR 0006 vieta gli environment nei job dell'agent.
+- **Solo l'hook, senza controllo nel server:** l'hook gira nell'ambiente dell'agent; un client senza
+  hook arriverebbe al server senza ostacoli.
 - **Prometheus e Alertmanager per lo stato:** più completi, ma un servizio in più per ambiente; per
   un tasso di errore per endpoint bastano i contatori dell'applicazione.
 
@@ -119,11 +158,16 @@ e Keycloak, e l'applicazione girava dall'IDE. Questa prima parte crea ciò che s
 - Il PC ha bisogno di memoria per due ambienti completi: circa 1,6 GB di limiti ciascuno.
 - In locale i tre server MCP usano lo stesso motore dei container: il limite per ambiente è nel
   server, non nel socket. In un sistema reale ogni ambiente avrebbe credenziali sue.
-- I token dei server MCP sono a lunga durata e si ruotano a mano.
+- I token dei server MCP sono a lunga durata e si ruotano a mano (in CI nascono e muoiono con il runner).
+- In staging l'hook si fida delle variabili della pipeline passate da `agent.sh`; in locale le può
+  impostare chi lancia l'agent, cioè l'ingegnere che approverebbe comunque.
+- Un job di staging su `main` costruisce due versioni e aspetta la finestra di 5 minuti: dura circa
+  il doppio del job *Release images*.
 
 ## Parti successive
 1. ~~Immagini e ambienti~~ (questo documento).
 2. ~~Server MCP di deploy per ambiente (`release`, `status`, `rollback`)~~ (questo documento,
    guida in `deploy/mcp/README.md`).
-3. Livelli di autonomia: hook `PreToolUse` e controllo del ticket di produzione.
+3. ~~Livelli di autonomia: hook `PreToolUse` e controllo del ticket di produzione~~ (questo
+   documento, sezione 7 di `deploy/mcp/README.md`).
 4. Rollback provato regolarmente in CI e watchdog della banda di controllo.

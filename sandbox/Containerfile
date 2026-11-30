@@ -39,6 +39,18 @@ RUN git config --system safe.directory /workspace \
 COPY maven-settings.xml /etc/sandbox/maven-settings.xml
 COPY entry.sh selftest.sh /opt/sandbox/
 
+# Autonomy tiers of the deploy tools (docs/adr/0007-rilasci-e-ambienti.md):
+# managed settings, the highest level of Claude Code settings, which project
+# and user settings cannot override; with allowManagedHooksOnly only these
+# hooks run. Owned by root in a read-only filesystem: the agent cannot change
+# them. The hook and the production gate come from deploy/mcp/src through the
+# extra build context "deploy" (agent.sh: --build-context deploy=deploy), the
+# same code the deploy-prod server checks.
+COPY managed-settings.json /etc/claude-code/managed-settings.json
+COPY --from=deploy mcp/src/gate.ts mcp/src/hook.ts /opt/sandbox/hooks/
+COPY --from=deploy env/prod.env /opt/sandbox/hooks/prod.env
+RUN echo '{"type": "module"}' > /opt/sandbox/hooks/package.json
+
 # Every outbound connection goes through the egress proxy (network policy).
 # Exceptions: the deploy MCP servers, which are on the same internal network
 # (deploy/mcp/start.sh) and are reached directly.
