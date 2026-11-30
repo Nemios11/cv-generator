@@ -26,15 +26,17 @@ public class SecurityConfig {
      * reachable only inside the environment's network, never published: the
      * deploy tooling reads health and metrics there without a token. On the
      * application port actuator endpoints other than health stay denied.
-     * Without a separate port ({@code local.management.port} unset) this chain
-     * matches nothing.
+     * Without a separate port this chain matches nothing. Careful: in that case
+     * Spring Boot still defines {@code local.management.port}, as an alias of
+     * {@code local.server.port}; matching on it alone would open every endpoint.
      */
     @Bean
     @Order(0)
     SecurityFilterChain managementPortSecurity(HttpSecurity http, Environment environment) throws Exception {
         RequestMatcher onManagementPort = request -> {
             Integer port = environment.getProperty("local.management.port", Integer.class);
-            return port != null && port > 0 && request.getLocalPort() == port;
+            Integer serverPort = environment.getProperty("local.server.port", Integer.class);
+            return port != null && port > 0 && !port.equals(serverPort) && request.getLocalPort() == port;
         };
         http
                 .securityMatcher(onManagementPort)

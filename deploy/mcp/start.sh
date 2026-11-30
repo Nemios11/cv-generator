@@ -57,12 +57,22 @@ fi
 
 "$engine" network inspect "$network" >/dev/null 2>&1 || "$engine" network create --internal "$network" >/dev/null
 
+# User of the server process. Podman (rootless): root in the container is the
+# host user, owner of the state directory. Docker (CI): root in the container
+# has no capabilities (--cap-drop ALL, so no CAP_DAC_OVERRIDE) and cannot read
+# the 0600 token of the runner's user: run as that user, with the group of the
+# engine socket to drive the engine.
+user_args=()
+if [[ "$engine" == docker ]]; then
+  user_args=(--user "$(id -u):$(id -g)" --group-add "$(stat -c %g "$socket")")
+fi
+
 window="${CV_STATUS_WINDOW_SECONDS:-$(env_value "$deploy_dir/env/$env.env" STATUS_WINDOW_SECONDS)}"
 "$engine" run -d --name "$name" \
   --network "$network" --network-alias "deploy-$env" \
   -p "127.0.0.1:${ports[$env]}:8080" \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
-  --memory 256m --restart unless-stopped \
+  --memory 256m --restart unless-stopped "${user_args[@]}" \
   -v "$socket:/var/run/docker.sock" \
   -v "$(native_path "$state"):/state/$env" \
   -e "DEPLOY_ENV=$env" -e "DEPLOY_TOKEN_FILE=/state/$env/mcp-token" \
