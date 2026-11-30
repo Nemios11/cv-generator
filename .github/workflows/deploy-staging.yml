@@ -60,8 +60,11 @@ jobs:
           # Staging is created from scratch on this runner: the version that
           # was on main before the push is released first, so that a rollback
           # has somewhere to go back to, as in a long-lived staging.
-          if git fetch --quiet --depth=1 origin "$BEFORE" 2>/dev/null; then
-            echo "baseline=$(bash deploy/build.sh "$BEFORE")" >> "$GITHUB_OUTPUT"
+          if git fetch --quiet --depth=1 origin "$BEFORE" 2>/dev/null && baseline="$(bash deploy/build.sh "$BEFORE")"; then
+            echo "baseline=$baseline" >> "$GITHUB_OUTPUT"
+          else
+            # For instance a commit older than the release images (no Containerfile).
+            echo "::warning::the version before the push (${BEFORE:0:12}) cannot be built: no baseline, so a rollback would have nowhere to go in this run"
           fi
 
       - name: Staging with the previous version (pipeline, not the agent)

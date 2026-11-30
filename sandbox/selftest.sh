@@ -67,8 +67,16 @@ fi
 if [[ -z "$proxy" ]]; then
   fail "HTTPS_PROXY not set"
 else
-  code="$(curl -s -o /dev/null -w '%{http_code}' -x "$proxy" -m 15 https://api.github.com/zen || true)"
-  [[ "$code" == 200 ]] && pass "allowlisted host reachable through the proxy (api.github.com)" || fail "api.github.com through the proxy: HTTP $code"
+  # What is tested is the proxy: it must open the tunnel (CONNECT 200). The
+  # answer of GitHub itself does not matter here: unauthenticated API calls
+  # from shared CI runners often get 403 (rate limit) through an open tunnel.
+  # A refused host gets CONNECT 403 from the proxy and no HTTP answer (000).
+  read -r connect code < <(curl -s -o /dev/null -w '%{http_connect} %{http_code}' -x "$proxy" -m 15 https://api.github.com/zen || true)
+  if [[ "$connect" == 200 && "$code" != 000 ]]; then
+    pass "allowlisted host reachable through the proxy (api.github.com, tunnel open, GitHub answered HTTP $code)"
+  else
+    fail "api.github.com through the proxy: CONNECT ${connect:-?}, HTTP ${code:-?}"
+  fi
   if curl -s -o /dev/null -x "$proxy" -m 10 https://example.com 2>/dev/null; then
     fail "non-allowlisted host reachable (example.com)"
   else
