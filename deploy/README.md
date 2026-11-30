@@ -26,6 +26,8 @@ Questa cartella trasforma un commit in una **versione** che si può installare (
 | `build.sh` | Costruisce le quattro immagini di un commit; la versione è lo SHA |
 | `stack.sh` | Rilascio, stato, rollback e cronologia di un ambiente: l'unica implementazione |
 | `smoke.sh` | Verifica dall'esterno che un ambiente risponda come deve |
+| `watchdog.sh` | Controlla la banda (tasso di 5xx per endpoint) e fa rollback se è superata |
+| `drill.sh` | Esercitazione di rollback: un rilascio difettoso apposta, che il watchdog deve annullare |
 | `compose.yaml` | Lo stack di un ambiente: stesso file per tutti |
 | `env/<env>.env` | Ciò che distingue gli ambienti: nome, porta, opzioni. Nessun segreto |
 | `lib.sh` | Funzioni comuni agli script |
@@ -47,13 +49,15 @@ bash deploy/stack.sh dev ps              # container e stato di salute
 bash deploy/stack.sh dev logs api        # log di un servizio
 bash deploy/stack.sh dev down            # ferma; il database resta
 bash deploy/stack.sh dev destroy         # ferma e cancella anche il database
+bash deploy/watchdog.sh dev --once       # un controllo della banda; rollback se è superata
+bash deploy/drill.sh dev "$v"            # esercitazione di rollback (mai in prod), ~5 minuti
 ```
 
 L'app di un ambiente si apre su `http://localhost:<porta>` e si entra con l'utente di prova
 `demo` / `demo-local-only-password` (dati fittizi). Per una versione precedente:
 `bash deploy/build.sh <commit>` e poi `release` con la versione stampata.
 
-| Ambiente | Porta | Dove gira | Swagger UI | Autonomia dell'agent (prossimi passi) |
+| Ambiente | Porta | Dove gira | Swagger UI | Autonomia dell'agent ([mcp/README.md](mcp/README.md), sezione 7) |
 |---|---|---|---|---|
 | `dev` | 8280 | PC, Podman | sì | deploya liberamente |
 | `staging` | 8380 | runner della CI, effimero (anche sul PC per prova) | sì | deploya dalla pipeline su `main` |
@@ -238,7 +242,50 @@ Il job *Release images (build + staging deploy + smoke)* della CI, su ogni PR e 
 Lo staging non esiste tra un job e l'altro: ogni volta parte da zero, quindi non accumula stato
 né derive di configurazione.
 
+### 12. Il rollback è il percorso più provato
+Un rollback serve quando qualcosa è già andato storto: è il momento peggiore per scoprire che non
+funziona. Per questo si esercita **regolarmente**, con un guasto vero e lo stesso comando dei casi
+reali. I pezzi:
+
+- **Interruttore di guasto nell'API** (`FaultInjectionConfig`). Se la variabile
+  `CV_FAULT_INJECTION_PATHS` è impostata (per esempio `/api/me`), quegli endpoint rispondono 500,
+  dopo l'autenticazione e dopo che Spring ha riconosciuto l'endpoint. Il guasto finisce quindi
+  nella metrica `http_server_requests_seconds_count` con `uri="/api/me"` e `status="500"`, come un
+  bug vero. Di default è spento.
+- **Versione da esercitazione `<versione>-drill`.** `drill.sh` la ricava da una versione buona:
+  l'immagine `api` è la stessa con la variabile accesa (`FROM ...` + `ENV`), le altre tre sono le
+  stesse immagini con un'etichetta in più. È una versione distinta, quindi la cronologia e il
+  rollback la trattano come qualunque rilascio.
+  - `stack.sh` rifiuta una versione `-drill` in prod;
+  - il server MCP la rifiuta ovunque, perché accetta solo 12 caratteri esadecimali: l'agent non può
+    rilasciare una versione guasta.
+- **Watchdog** (`watchdog.sh`): esegue `status` e, se un endpoint è fuori dalla banda
+  (`breached: true`), esegue `rollback`. Non sceglie dove tornare: lo decide `stack.sh`. Con
+  `--once` fa un solo controllo (exit 0 sano, 3 rollback eseguito, 1 errore); senza, controlla di
+  continuo. È il pezzo che la fase 6 (*Maintain*) usa quando un indicatore esce dai limiti.
+- **Esercitazione** (`drill.sh <env> <versione>`, solo `dev` o `staging`):
+  1. costruisce `<versione>-drill`;
+  2. rilascia `<versione>`, se non è già attiva;
+  3. rilascia `<versione>-drill`, il rilascio difettoso;
+  4. `watchdog.sh --once`: aspetta la finestra di osservazione, vede `/api/me` al 100% di 5xx e
+     fa rollback;
+  5. verifica che `<versione>` sia di nuovo attiva, che la cronologia registri il rollback e che,
+     dopo una nuova finestra, l'ambiente sia dentro la banda;
+  6. stampa il **tempo di ripristino**: dal rilascio difettoso alla fine del rollback.
+
+  La finestra è di 60 secondi (`CV_STATUS_WINDOW_SECONDS`): con il traffico sintetico ogni
+  2 secondi sono circa 30 richieste per endpoint.
+- **In CI** (workflow *Rollback drill*): ogni lunedì, a mano, e su ogni PR che tocca `backend/`,
+  `deploy/` o `infra/`. Il workflow crea staging sul runner, esegue l'esercitazione e lo distrugge.
+  Non usa l'agent né segreti.
+
+L'agent esegue lo **stesso** rollback con lo strumento MCP `rollback`, e le persone con
+`stack.sh <env> rollback`. Un solo percorso, provato ogni settimana.
+
 ## Limiti noti
+- **Il watchdog guarda i contatori dall'avvio della versione.** Un guasto che compare dopo ore di
+  traffico sano viene diluito. Una banda su una finestra mobile (per esempio gli ultimi 5 minuti)
+  richiederebbe di salvare i contatori a intervalli, o Prometheus: è un passo della fase 6.
 - **Breve interruzione durante il deploy.** Compose sostituisce il container: per qualche secondo
   l'API non risponde. Servirebbero due copie in parallelo (*blue/green*) o un orchestratore; per
   questo progetto basta.
@@ -263,6 +310,9 @@ né derive di configurazione.
 6. Perché solo il container `web` pubblica una porta?
 7. Perché "`release` è terminato" significa che la versione funziona, e non solo che è partita?
 8. Perché un rollback non annulla una migrazione del database?
+9. Perché il guasto dell'esercitazione è nell'API e non, per esempio, in nginx?
+10. Perché l'agent non può rilasciare una versione `-drill`?
+11. Cosa dimostra l'esercitazione che una prova a mano del rollback non dimostra?
 
 <details>
 <summary>Risposte</summary>
@@ -281,4 +331,10 @@ né derive di configurazione.
    delle dipendenze, risultano sani.
 8. Il rollback rimette le immagini precedenti; lo schema del database resta quello nuovo. Per questo
    le migrazioni devono essere compatibili con la versione precedente.
+9. `status` misura le metriche dell'API (`http_server_requests_seconds_count`). Un errore prodotto da
+   nginx non passerebbe dall'API e non verrebbe contato: il watchdog non lo vedrebbe.
+10. Il server MCP accetta solo versioni di 12 caratteri esadecimali. Una versione `-drill` si
+    rilascia solo con `stack.sh`, e mai in prod.
+11. Che l'intera catena funziona da sola: il guasto viene misurato, il watchdog decide, il rollback
+    sceglie la versione giusta e l'ambiente torna sano. E lo misura: il tempo di ripristino.
 </details>

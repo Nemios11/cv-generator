@@ -1,6 +1,6 @@
 # ADR 0007 — Rilasci e ambienti
 
-- **Stato:** in corso (parti 1, 2 e 3 di 4: immagini e ambienti, deploy via MCP, livelli di autonomia)
+- **Stato:** accettato (parti 1-4: immagini e ambienti, deploy via MCP, livelli di autonomia, rollback provato)
 - **Data:** 2026-11-26
 
 ## Contesto
@@ -107,6 +107,22 @@ e Keycloak, e l'applicazione girava dall'IDE. Questa prima parte crea ciò che s
 - L'hook legge le variabili della pipeline da `/proc/1/environ`, che l'agent non può cambiare, e
   chiama GitHub con proxy e certificati fissi.
 
+### Rollback provato regolarmente (parte 4)
+- **Interruttore di guasto nell'API** (`FaultInjectionConfig`): con `CV_FAULT_INJECTION_PATHS`
+  impostata, quegli endpoint rispondono 500 dopo autenticazione e handler mapping, quindi il guasto
+  compare nella metrica per endpoint come un bug vero. Spento di default.
+- **Versione da esercitazione `<versione>-drill`**, ricavata da una versione buona con
+  l'interruttore acceso su `/api/me`. `stack.sh` la rifiuta in prod; il server MCP la rifiuta
+  ovunque (solo 12 caratteri esadecimali), quindi l'agent non la può rilasciare.
+- **Watchdog** (`deploy/watchdog.sh`): `status`, e `rollback` se la banda (1% di 5xx per endpoint) è
+  superata. Una volta (`--once`) o in ciclo. È il punto d'aggancio della fase 6 (*Maintain*).
+- **Esercitazione** (`deploy/drill.sh <dev|staging> <versione>`): versione buona → versione guasta →
+  il watchdog deve rilevare e annullare → verifica di versione attiva, cronologia e stato. Stampa il
+  tempo di ripristino. Finestra di osservazione di 60 secondi.
+- **Workflow *Rollback drill*:** ogni lunedì, a mano e sulle PR che toccano `backend/`, `deploy/` o
+  `infra/`, su uno staging creato sul runner. Senza agent e senza segreti.
+- Lo stesso `stack.sh rollback` è usato dall'agent (strumento MCP), dal watchdog e dalle persone.
+
 ### Verifiche
 | Cosa | Verifica |
 |---|---|
@@ -117,6 +133,8 @@ e Keycloak, e l'applicazione girava dall'IDE. Questa prima parte crea ciò che s
 | Controllo del ticket e livelli | `npm test` in `deploy/mcp` (nel job *Release images*) |
 | Impostazioni gestite e decisioni dell'hook nell'immagine | autotest della sandbox, sezione 5 |
 | Il workflow di staging non si allarga | `sandbox/check-agent-workflow.sh` |
+| L'interruttore di guasto è spento di default e colpisce solo gli endpoint indicati | `FaultInjectionTest` |
+| Un rilascio guasto viene rilevato e annullato | workflow *Rollback drill* (`deploy/drill.sh`) |
 
 ## Alternative considerate
 - **Versioni semantiche (1.4.2):** vanno gestite a mano e non dicono quale codice contengono. Si
@@ -145,6 +163,12 @@ e Keycloak, e l'applicazione girava dall'IDE. Questa prima parte crea ciò che s
   mentre la produzione qui è sul PC; inoltre l'ADR 0006 vieta gli environment nei job dell'agent.
 - **Solo l'hook, senza controllo nel server:** l'hook gira nell'ambiente dell'agent; un client senza
   hook arriverebbe al server senza ostacoli.
+- **Versione guasta costruita da un commit con un bug apposta:** sarebbe un commit da tenere fuori
+  da `main` e da ricostruire a ogni cambio; l'interruttore lavora su qualunque versione buona.
+- **Guasto iniettato in nginx o nella rete:** non passerebbe dalle metriche dell'API, e `status` non
+  lo vedrebbe.
+- **Esercitazione su ogni PR senza filtro:** aggiunge 5-10 minuti a ogni PR; il filtro sui percorsi
+  la esegue quando cambia ciò che può rompere il rollback, e il lunedì comunque.
 - **Prometheus e Alertmanager per lo stato:** più completi, ma un servizio in più per ambiente; per
   un tasso di errore per endpoint bastano i contatori dell'applicazione.
 
@@ -161,6 +185,11 @@ e Keycloak, e l'applicazione girava dall'IDE. Questa prima parte crea ciò che s
 - I token dei server MCP sono a lunga durata e si ruotano a mano (in CI nascono e muoiono con il runner).
 - In staging l'hook si fida delle variabili della pipeline passate da `agent.sh`; in locale le può
   impostare chi lancia l'agent, cioè l'ingegnere che approverebbe comunque.
+- L'immagine dell'API contiene il codice dell'interruttore anche in prod, spento. È la pratica
+  comune del *chaos engineering*: il guasto si accende solo con una variabile che nessun ambiente
+  imposta, e le versioni `-drill` non possono andare in prod.
+- Il watchdog legge i contatori dall'avvio della versione, non una finestra mobile: un guasto
+  tardivo viene diluito. È un limite da superare nella fase 6.
 - Un job di staging su `main` costruisce due versioni e aspetta la finestra di 5 minuti: dura circa
   il doppio del job *Release images*.
 
@@ -170,4 +199,5 @@ e Keycloak, e l'applicazione girava dall'IDE. Questa prima parte crea ciò che s
    guida in `deploy/mcp/README.md`).
 3. ~~Livelli di autonomia: hook `PreToolUse` e controllo del ticket di produzione~~ (questo
    documento, sezione 7 di `deploy/mcp/README.md`).
-4. Rollback provato regolarmente in CI e watchdog della banda di controllo.
+4. ~~Rollback provato regolarmente in CI e watchdog della banda di controllo~~ (questo documento,
+   sezione 12 di `deploy/README.md`).

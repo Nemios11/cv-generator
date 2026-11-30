@@ -2,7 +2,8 @@
 # Releases, rolls back and inspects one environment.
 #
 #   bash deploy/stack.sh <env> release <version> [--ticket <n>]
-#                                  deploy a version (images from deploy/build.sh)
+#                                  deploy a version (images from deploy/build.sh, or
+#                                  <version>-drill from deploy/drill.sh, not in prod)
 #   bash deploy/stack.sh <env> rollback
 #                                  back to the last good version before the current one
 #   bash deploy/stack.sh <env> status [--wait] [--json]
@@ -25,7 +26,7 @@
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-usage() { sed -n '2,24p' "$0"; }
+usage() { sed -n '2,25p' "$0"; }
 (($# >= 2)) || { usage >&2; exit 2; }
 env="$1"; action="$2"; shift 2
 require_env "$env"
@@ -185,7 +186,9 @@ case "$action" in
     version="${1:?release needs a version (see deploy/build.sh)}"; shift
     ticket=""
     [[ "${1:-}" == --ticket ]] && ticket="${2:?--ticket needs a number}"
-    [[ "$version" =~ ^[0-9a-f]{12}$ ]] || die "invalid version '$version' (12 hex characters)"
+    [[ "$version" =~ ^[0-9a-f]{12}(-drill)?$ ]] || die "invalid version '$version' (12 hex characters)"
+    # Drill versions answer 500 on purpose (deploy/drill.sh): never in production.
+    [[ "$version" != *-drill || "$env" != prod ]] || die "$version is a rollback drill version: never released to prod"
     require_images "$version"
     lock
     previous="$(running_version)"

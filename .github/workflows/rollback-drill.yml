@@ -1,0 +1,55 @@
+name: Rollback drill
+
+# The rollback is the most exercised path (ADR 0007, part 4): every week, and on
+# every pull request that touches the deployment or the application, a staging
+# created on the runner gets a bad release on purpose, and the watchdog has to
+# notice it and roll back. No agent and no secret are involved: the drill
+# exercises the same rollback that the agent, the watchdog and people use.
+on:
+  schedule:
+    - cron: "17 6 * * 1" # Mondays 06:17 UTC
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "backend/**"
+      - "deploy/**"
+      - "infra/**"
+      - ".github/workflows/rollback-drill.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rollback-drill-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  drill:
+    name: Bad release in staging, detected and rolled back
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      CONTAINER_ENGINE: docker
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build the images of this commit
+        id: build
+        run: echo "version=$(bash deploy/build.sh)" >> "$GITHUB_OUTPUT"
+      - name: Rollback drill on staging
+        run: bash deploy/drill.sh staging "${{ steps.build.outputs.version }}"
+      - name: History of the drill
+        if: always()
+        run: |
+          bash deploy/stack.sh staging history > history.tsv || true
+          {
+            echo "## Rollback drill"
+            echo '```'; column -t -s $'\t' history.tsv; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Logs on failure
+        if: failure()
+        run: bash deploy/stack.sh staging logs || true
+      - name: Tear down
+        if: always()
+        run: bash deploy/stack.sh staging destroy
