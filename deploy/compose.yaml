@@ -155,6 +155,10 @@ services:
           token=$$(curl -s -u "cv-synthetic:$$CLIENT_SECRET" -d grant_type=client_credentials \
             "$$base/realms/cv-generator/protocol/openid-connect/token" |
             sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p')
+          # Keycloak is recreated by a release: until it answers, retry every
+          # 2 s instead of calling the API without a token for a whole minute
+          # (401s are not measured per endpoint, the window would be blind).
+          if [ -z "$$token" ]; then sleep 2; continue; fi
           i=0
           while [ "$$i" -lt 30 ]; do
             for path in /api/me /api/profile; do

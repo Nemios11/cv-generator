@@ -99,7 +99,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           if [[ "$live" == "$VERSION" ]] && jq -e '.breached == false' status.json >/dev/null; then
             echo "staging runs $VERSION and is healthy"
-          elif [[ -n "$BASELINE" && "$live" == "$BASELINE" ]] && grep -qP "\trollback\t$BASELINE\t$VERSION\t" history.tsv; then
+          elif [[ -n "$BASELINE" && "$live" == "$BASELINE" ]] && awk -F'\t' -v b="$BASELINE" -v v="$VERSION" '$2 == "rollback" && $3 == b && $4 == v && $8 == "ok" { ok = 1 } END { exit !ok }' history.tsv; then
             echo "::error::$VERSION was unhealthy on staging and the agent rolled back to $BASELINE"
             exit 1
           else

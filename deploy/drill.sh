@@ -77,7 +77,9 @@ restored="$(date -u +%s)"
 # 5. Checks, from the environment itself.
 live="$("${stack[@]}" version)"
 [[ "$live" == "$version" ]] || die "FAILED: after the rollback $live is live, expected $version"
-"${stack[@]}" history | tail -n 1 | grep -qP "\trollback\t$version\t$drill\t.*\tok\t" \
+# History columns: id kind version previous started finished finished_epoch outcome ticket actor
+"${stack[@]}" history | tail -n 1 \
+  | awk -F'\t' -v v="$version" -v d="$drill" '$2 == "rollback" && $3 == v && $4 == d && $8 == "ok" { ok = 1 } END { exit !ok }' \
   || die "FAILED: the history does not record the rollback $drill -> $version"
 step "5. $version is live again; checking it is inside the band after a new window"
 "${stack[@]}" status --wait --json | grep -q '"breached":false' \
