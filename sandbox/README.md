@@ -23,8 +23,9 @@ produzione. Le motivazioni sono in [ADR 0006](../docs/adr/0006-sandbox-agent.md)
 | `Containerfile` | Immagine dell'agent: Java 25, Node 22, git, gh, Claude Code |
 | `proxy/` | Proxy di egress con allowlist |
 | `github-app-token.sh` | Token GitHub App di 1 ora, solo per questo repository (gira sull'host) |
+| `managed-settings.json` | Impostazioni gestite di Claude Code nell'immagine: l'hook dei livelli di deploy |
 | `selftest.sh` | Autotest eseguito dentro il container |
-| `check-agent-workflow.sh` | Controllo della policy del workflow `agent.yml` (in CI) |
+| `check-agent-workflow.sh` | Controllo della policy dei workflow dell'agent, `agent.yml` e `deploy-staging.yml` (in CI) |
 
 ## Requisiti
 - Podman ≥ 6.2 con la macchina `cv-generator` come connessione di default
@@ -55,6 +56,7 @@ bash sandbox/agent.sh --build -- ...                           # ricostruisce pr
 | `--no-github` | Nessun token GitHub; il repository del PC è montato in sola lettura |
 | `--build` | Ricostruisce le immagini prima di partire |
 | `--selftest` | Esegue l'autotest al posto di un comando |
+| `--deploy <env>` | Passa il token del server MCP di deploy di quell'ambiente (`dev`, `staging`, `prod`; ripetibile). Senza, l'agent non ha nessun potere di deploy ([deploy/mcp](../deploy/mcp/README.md)) |
 
 Il token di Claude entra nel container solo quando il comando è `claude`: una shell o l'autotest non
 lo ricevono.
@@ -107,8 +109,24 @@ Nel repository GitHub:
 Il workflow si avvia a mano da *Actions → Agent (sandboxed) → Run workflow* con il testo del compito.
 L'agent lavora su un branch `agent/run-<id>` e apre una pull request; il merge resta manuale.
 
+Lo stesso segreto `CLAUDE_CODE_OAUTH_TOKEN` attiva anche il workflow *Staging release (agent)*, che
+a ogni push su `main` fa rilasciare all'agent la nuova versione in staging
+([deploy/mcp](../deploy/mcp/README.md), sezione 7). Senza il segreto quel workflow non fa niente.
+
+### 4. Impostazioni gestite (hook di deploy)
+L'immagine contiene `/etc/claude-code/managed-settings.json`, cioè le impostazioni di Claude Code con
+la precedenza più alta. Dichiarano:
+- l'hook `PreToolUse` sugli strumenti `release` dei server di deploy, che applica i livelli di
+  autonomia (dev libero, staging con conferma, prod solo con ticket approvato);
+- `allowManagedHooksOnly`, quindi gli hook scritti dall'agent nel progetto non girano;
+- i tre server di `.mcp.json` come approvati, perché i job senza interazione possano usarli;
+- `MCP_TOOL_TIMEOUT` di 20 minuti, perché `status` aspetta la finestra di osservazione.
+
+L'hook e il controllo del ticket sono copiati da `deploy/mcp/src` con un secondo contesto di build
+(`--build-context deploy=deploy`): sono lo stesso codice che usa il server `deploy-prod`.
+
 ## Limiti noti
 - Nella sandbox i test d'integrazione con Testcontainers vengono saltati: l'agent non ha accesso al
   motore dei container, di proposito. Girano in CI.
-- Repository privato su GitHub Free: niente protezione dei branch, quindi il divieto di push su `main`
-  è solo nelle istruzioni del job (vedi ADR 0006).
+- Il token dell'App ha `contents: write`, ma non può scrivere su `main`: il ruleset del repository
+  accetta solo pull request con la CI verde, senza eccezioni (vedi ADR 0006, Conseguenze).

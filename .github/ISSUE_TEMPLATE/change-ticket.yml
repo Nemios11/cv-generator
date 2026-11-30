@@ -1,0 +1,36 @@
+name: Change ticket (production release)
+description: Ask the release manager to authorize one version for production.
+title: "Release <version> to production"
+labels: ["change"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A production release needs this ticket (docs/adr/0007-rilasci-e-ambienti.md, part 3).
+        The deploy-prod server and the agent's hook allow it only when:
+        - the ticket is **open** and its **title names exactly one version**, the 12-character SHA;
+        - a release manager (`RELEASE_MANAGERS` in `deploy/env/prod.env`) added the label **`release-approved`**;
+        - the title did not change after the approval.
+
+        One ticket authorizes one release. Close it once the release is done.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: 12-character commit SHA on main. Write the same SHA in the title.
+      placeholder: 9b1590d51826
+    validations:
+      required: true
+  - type: textarea
+    id: staging
+    attributes:
+      label: Evidence from staging
+      description: Run of the "Staging release (agent)" workflow for this version, with its release notes.
+    validations:
+      required: true
+  - type: textarea
+    id: risk
+    attributes:
+      label: Risk and rollback
+      description: What could go wrong. Rollback is always allowed and needs no ticket.
+      value: "Rollback: `rollback` on deploy-prod (or `bash deploy/stack.sh prod rollback`)."

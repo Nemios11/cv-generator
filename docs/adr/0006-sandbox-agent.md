@@ -63,6 +63,10 @@ Il clone in un volume usa e getta risolve i tre problemi e rende superflua la co
   - `registry.npmjs.org`, `repo.maven.apache.org` (dipendenze).
 - L'isolamento non dipende dalla collaborazione del codice: un programma che ignora `HTTPS_PROXY`
   semplicemente non esce.
+- Sulla stessa rete interna ci sono, quando sono avviati, i server MCP di deploy (`deploy-dev`,
+  `deploy-staging`, `deploy-prod`, [ADR 0007](0007-rilasci-e-ambienti.md)). L'agent li raggiunge
+  direttamente, senza proxy (`NO_PROXY`), ma ottiene risposta solo dai server di cui `agent.sh
+  --deploy` gli ha passato il token. Neanche loro hanno un'uscita verso Internet.
 - Telemetria, error reporting e aggiornamenti automatici di Claude Code sono disattivati.
 
 ### 3. Token a breve durata e con ambito limitato
@@ -126,10 +130,12 @@ token. Il workflow `agent.yml` esegue l'autotest con il token reale prima di ogn
   tutti a ambito limitato.
 
   Per arrivare a credenziali brevi anche qui servirebbe una chiave API con `apiKeyHelper` o un gateway.
-- Con un repository privato su piano GitHub Free le regole di protezione dei branch non sono
-  disponibili. Quindi `contents: write` permetterebbe un push su `main`. Le istruzioni del job lo
-  vietano e ogni modifica passa da una pull request, ma il vincolo tecnico richiederebbe GitHub Pro
-  o un repository pubblico.
+- ~~Con un repository privato su piano GitHub Free le regole di protezione dei branch non sono
+  disponibili, quindi `contents: write` permetterebbe un push su `main`.~~
+  **Aggiornamento 2026-11-25:** il repository è pubblico e `main` è protetto da un ruleset senza
+  eccezioni: si scrive solo con una pull request i cui controlli della CI sono verdi, e push forzato
+  e cancellazione sono vietati. Il vincolo ora è tecnico: anche con `contents: write` il token
+  dell'App non può scrivere su `main`. I branch `m*` hanno un ruleset che ne vieta la cancellazione.
 - L'agent vede solo ciò che è già su GitHub: le modifiche locali non ancora pushate non gli arrivano.
   È lo stesso modello della CI.
 - Le cache di Maven e npm (artefatti pubblici) persistono in volumi Podman in locale; in CI no.

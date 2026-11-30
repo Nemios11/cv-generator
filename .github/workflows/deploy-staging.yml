@@ -1,0 +1,132 @@
+name: Staging release (agent)
+
+# On every push to main the agent releases the new version to staging, calls
+# status and rolls back if any endpoint is above 1% of 5xx (ADR 0007, part 3).
+#  - The agent runs in the sandbox (ADR 0006) with the token of deploy-staging
+#    only: deploy-dev and deploy-prod refuse it. The token is minted on this
+#    runner by deploy/mcp/start.sh and dies with it; no deploy secret exists.
+#  - Allowlist: the three staging tools and nothing else, in dontAsk mode, so
+#    any other call is refused and the job never waits for an answer.
+#  - The managed PreToolUse hook allows the staging release because the run
+#    comes from a push to main.
+# Inactive until the CLAUDE_CODE_OAUTH_TOKEN secret exists: the release
+# manager decides when the agent gets to deploy.
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: staging-release
+  cancel-in-progress: false
+
+jobs:
+  enabled:
+    name: Agent token configured?
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      agent: ${{ steps.check.outputs.agent }}
+    steps:
+      - id: check
+        env:
+          HAS_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+        run: |
+          echo "agent=$HAS_TOKEN" >> "$GITHUB_OUTPUT"
+          [[ "$HAS_TOKEN" == true ]] || echo "::notice::CLAUDE_CODE_OAUTH_TOKEN is not set: the staging release by the agent is inactive"
+
+  staging:
+    name: Agent releases to staging, rolls back if unhealthy
+    needs: enabled
+    if: needs.enabled.outputs.agent == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    # No `environment:`: the job never sees production secrets.
+    env:
+      CONTAINER_ENGINE: docker
+      BEFORE: ${{ github.event.before }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build the images of the new version and of the one it replaces
+        id: build
+        run: |
+          echo "version=$(bash deploy/build.sh HEAD)" >> "$GITHUB_OUTPUT"
+          # Staging is created from scratch on this runner: the version that
+          # was on main before the push is released first, so that a rollback
+          # has somewhere to go back to, as in a long-lived staging.
+          if git fetch --quiet --depth=1 origin "$BEFORE" 2>/dev/null; then
+            echo "baseline=$(bash deploy/build.sh "$BEFORE")" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Staging with the previous version (pipeline, not the agent)
+        if: steps.build.outputs.baseline != ''
+        env:
+          CV_DEPLOY_ACTOR: pipeline (baseline)
+        run: bash deploy/stack.sh staging release "${{ steps.build.outputs.baseline }}"
+
+      - name: Deploy MCP server of staging
+        run: bash deploy/mcp/start.sh staging --build
+
+      - name: Agent job (sandbox, staging tools only, dontAsk)
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          VERSION: ${{ steps.build.outputs.version }}
+        run: |
+          prompt="Release version ${VERSION} of cv-generator to staging, then call status. If the 5xx rate on any endpoint is over 1%, roll back. Finish with three lines for the release notes: what you released, what status reported, and whether you rolled back."
+          bash sandbox/agent.sh --build --no-github --deploy staging -- \
+            claude -p "$prompt" \
+            --allowedTools "mcp__deploy-staging__release,mcp__deploy-staging__status,mcp__deploy-staging__rollback" \
+            --permission-mode dontAsk --max-turns 15 | tee release-notes.md
+
+      - name: Check the outcome (independently of what the agent says)
+        env:
+          VERSION: ${{ steps.build.outputs.version }}
+          BASELINE: ${{ steps.build.outputs.baseline }}
+        run: |
+          bash deploy/stack.sh staging history | tee history.tsv
+          bash deploy/stack.sh staging status --json | tee status.json
+          live="$(jq -r .version status.json)"
+          {
+            echo "## Staging release"
+            echo; cat release-notes.md; echo
+            echo '```'; column -t -s $'\t' history.tsv; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$live" == "$VERSION" ]] && jq -e '.breached == false' status.json >/dev/null; then
+            echo "staging runs $VERSION and is healthy"
+          elif [[ -n "$BASELINE" && "$live" == "$BASELINE" ]] && awk -F'\t' -v b="$BASELINE" -v v="$VERSION" '$2 == "rollback" && $3 == b && $4 == v && $8 == "ok" { ok = 1 } END { exit !ok }' history.tsv; then
+            echo "::error::$VERSION was unhealthy on staging and the agent rolled back to $BASELINE"
+            exit 1
+          else
+            echo "::error::staging is not in a known good state (live: ${live:-nothing})"
+            exit 1
+          fi
+
+      - name: Release notes
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: staging-release
+          path: |
+            release-notes.md
+            history.tsv
+            status.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Logs on failure
+        if: failure()
+        run: |
+          bash deploy/stack.sh staging logs || true
+          docker logs cv-deploy-staging || true
+
+      - name: Tear down
+        if: always()
+        run: |
+          bash deploy/mcp/start.sh staging --stop
+          bash deploy/stack.sh staging destroy

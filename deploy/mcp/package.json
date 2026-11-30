@@ -1,0 +1,24 @@
+{
+  "name": "cv-generator-deploy-mcp",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Deploy MCP server of one environment: release, status and rollback as tools.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node src/server.ts",
+    "client": "node src/client.ts",
+    "check": "tsc --noEmit",
+    "test": "node --test \"src/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.0",
+    "typescript": "7.0.2"
+  }
+}
