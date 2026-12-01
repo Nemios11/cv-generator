@@ -23,7 +23,7 @@ Questa cartella trasforma un commit in una **versione** che si può installare (
 
 | File | Ruolo |
 |---|---|
-| `build.sh` | Costruisce le quattro immagini di un commit; la versione è lo SHA |
+| `build.sh` | Costruisce le quattro immagini di un commit (la versione è lo SHA) e, se manca, l'immagine del traduttore |
 | `stack.sh` | Rilascio, stato, rollback e cronologia di un ambiente: l'unica implementazione |
 | `smoke.sh` | Verifica dall'esterno che un ambiente risponda come deve |
 | `watchdog.sh` | Controlla la banda (tasso di 5xx per endpoint) e fa rollback se è superata |
@@ -97,6 +97,24 @@ precedente: l'immagine `16e8c07afa3a` diceva di essere `c20f9654a202`. La cache 
 il testo dell'istruzione, non il valore dell'`ARG`. Ora l'etichetta è passata a `build --label`,
 che si applica all'immagine finale e non passa dalla cache. L'errore l'ha trovato lo smoke test, che
 controlla la versione in esecuzione: è il motivo per cui quel controllo esiste.
+
+**Un'eccezione voluta: il traduttore** (`translator/`, ADR 0009).
+- **Versione propria:** la sua immagine pesa circa 530 MB e per costruirla bisogna scaricare circa
+  1 GB di modelli. Per questo non ha come tag lo SHA del commit, ma l'**hash del contenuto** della
+  cartella `translator/` (`git rev-parse --short=12 <commit>:translator`). Si ricostruisce solo
+  quando quella cartella cambia.
+- **Collegamento con la versione:** `build.sh` scrive sull'immagine `api` l'etichetta
+  `io.github.nemios11.cv-generator.translator=<hash>`. `stack.sh` la legge dall'immagine, quindi
+  non serve git: il server MCP di deploy non ha il repository.
+  - Se la versione da rilasciare ha l'etichetta, il traduttore parte con lei (profile Compose
+    `translator`).
+  - Se non ce l'ha, il traduttore viene fermato. Sono le versioni precedenti al traduttore, per
+    esempio la destinazione di un rollback.
+- **Perché non come gli altri componenti:** il compose è uno solo per tutte le versioni. Con
+  `translator:<sha>` nell'elenco dei componenti, il rollback a una versione di prima chiederebbe
+  un'immagine mai costruita e si fermerebbe. Il percorso è stato provato su dev: rilascio con il
+  traduttore, rollback a una versione senza (traduttore fermato, profilo ancora leggibile), di
+  nuovo avanti.
 
 ### 2. Si costruisce dal commit, non dalla cartella di lavoro
 `build.sh` estrae i file del commit con `git archive` in una cartella temporanea e costruisce da lì.

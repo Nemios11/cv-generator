@@ -40,6 +40,9 @@ e Keycloak, e l'applicazione girava dall'IDE. Questa prima parte crea ciò che s
   (Keycloak con il realm). Anche la configurazione fa parte della versione, e il compose non monta
   niente dal checkout.
 - Le stesse immagini girano in tutti gli ambienti, quindi niente nella build dipende dall'ambiente.
+- Eccezione: il traduttore (ADR 0009) ha come versione l'hash del contenuto di `translator/` e
+  l'immagine `api` indica quale le serve. Così il rollback a versioni precedenti al traduttore
+  continua a funzionare.
   Il frontend usa un'*authority* OIDC relativa, che viene completata con l'origine della pagina.
 - Un solo punto d'ingresso per ambiente: nginx su `127.0.0.1:<porta>`, che inoltra `/api/` all'API
   e il login a Keycloak. La console di amministrazione non è pubblicata. nginx risolve i nomi a ogni

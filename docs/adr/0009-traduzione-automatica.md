@@ -1,7 +1,6 @@
 # ADR 0009 — Traduzione automatica italiano ↔ inglese
 
-- **Stato:** accettata. Servizio, API e editor sono fatti, insieme allo stack locale e alla CI.
-  Il deploy negli ambienti (dev, staging, prod) è ancora da fare.
+- **Stato:** accettata. Servizio, API, editor, stack locale, CI e ambienti deployati sono fatti.
 - **Data:** 2026-12-01
 
 ## Contesto
@@ -48,7 +47,15 @@ Decisioni prese con l'utente:
   senza, l'editor mostra "traduzione non disponibile".
 - **CI:** il job *Full stack* costruisce e avvia il traduttore. Il test e2e di login traduce
   davvero dall'inglese all'italiano e verifica che i testi scritti a mano non cambino.
-- **Ambienti deployati:** da fare. Vedi *Conseguenze*.
+- **Ambienti deployati** (dev, staging, prod; decisione presa con l'utente):
+  - **Versione propria:** l'immagine ha come tag l'hash del contenuto di `translator/`, non lo SHA
+    del commit, quindi si ricostruisce solo quando quella cartella cambia.
+  - **Collegamento con la versione:** l'immagine `api` di una versione porta l'etichetta con
+    l'hash del traduttore che le serve. `deploy/stack.sh` lo avvia solo per le versioni che hanno
+    l'etichetta e lo ferma nel rollback verso le versioni precedenti, che non la hanno.
+  - Il servizio è solo sulla rete interna dell'ambiente: non è pubblicato e lo chiama solo l'API.
+  - Il test e2e contro lo staging della CI traduce davvero.
+  - Dettagli in `deploy/README.md`, sezione 1.
 
 ## Alternative considerate
 - **Traduttore integrato in Chrome** (modello sul dispositivo): non c'è nessun server, ma funziona
@@ -68,8 +75,8 @@ Decisioni prese con l'utente:
   ("competenze tecniche" → "Technical competence"). Per questo la traduzione è una bozza da rivedere.
 - La build dell'immagine scarica circa 1 GB (torch per la CPU e i checkpoint) e dura qualche minuto.
   Si ripete in ogni esecuzione del job *Full stack* della CI.
-- **Deploy negli ambienti, da decidere:** gli ambienti fanno rollback a versioni precedenti, che non
-  hanno un'immagine del traduttore. Prima di aggiungerlo a `deploy/compose.yaml` bisogna stabilire:
-  - se versionare il traduttore a parte (la sua immagine cambia di rado e pesa 530 MB);
-  - come avviarlo solo per le versioni che lo prevedono.
-  Fino ad allora, negli ambienti deployati il pulsante risponde "traduzione non disponibile".
+- **Rollback verso versioni senza traduttore:** il traduttore viene fermato. Una versione con il
+  pulsante ma senza servizio non esiste, perché il pulsante è arrivato insieme al servizio.
+- **Ogni ambiente usa circa 300 MB di RAM in più** (limite: 768 MB).
+- Le immagini del traduttore non più usate restano nel motore finché non si rimuovono a mano, come
+  quelle delle versioni vecchie.
