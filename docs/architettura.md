@@ -52,7 +52,8 @@ backend/
 ├── mvnw / mvnw.cmd      ← Maven Wrapper: scarica e usa Maven 3.10.2, uguale per tutti
 ├── cv-domain/           ← modulo Java puro (regole di business), nessuna dipendenza da Spring
 │   ├── UserId.java
-│   └── profile/         ← CareerProfile e voci (Experience, Project, ...), invarianti nei costruttori
+│   ├── profile/         ← CareerProfile e voci (Experience, Project, ...), invarianti nei costruttori
+│   └── variant/         ← CvVariant e la sua risoluzione in ResolvedCv (una lingua, contenuti scelti)
 └── cv-app/              ← modulo Spring Boot, dipende da cv-domain
     ├── CvGeneratorApplication.java   ← main()
     ├── security/SecurityConfig.java  ← chi può chiamare cosa
@@ -64,7 +65,10 @@ backend/
     │   ├── JdbcProfileStore.java     ← adattatore PostgreSQL (documento JSONB)
     │   ├── ProfileDto.java           ← formato JSON dell'API e del documento salvato
     │   └── ProfileMapper.java        ← DTO ↔ dominio, con percorso del campo negli errori
-    ├── web/                          ← errori RFC 9457, configurazione OpenAPI
+    ├── variant/                      ← /api/variants: CRUD, store JDBC, download PDF/DOCX
+    ├── export/                       ← CV ATS: XHTML → PDF (openhtmltopdf), DOCX (Apache POI)
+    ├── translation/                  ← POST /api/translate → servizio translator/ (ADR 0009)
+    ├── web/                          ← errori RFC 9457, ETag, configurazione OpenAPI
     └── resources/
         ├── application.yml           ← configurazione (porta, database, issuer Keycloak, ...)
         └── db/migration/             ← migrazioni Flyway (V1__career_profile.sql, ...)
@@ -102,11 +106,17 @@ Il dominio non conosce né HTTP né il database.
 | `GET /api/me` | Identità dell'utente (dal token) |
 | `GET /api/profile` | Il proprio profilo (404 se non esiste); header `ETag` con la versione |
 | `PUT /api/profile` | Crea (201) o sostituisce (200) il profilo; con `If-Match` evita di sovrascrivere modifiche concorrenti (412) |
-| `DELETE /api/profile` | Elimina definitivamente il profilo |
+| `DELETE /api/profile` | Elimina definitivamente il profilo e i CV mirati |
+| `GET /api/variants` | I propri CV mirati (varianti), dal più recente |
+| `POST /api/variants` | Crea un CV mirato (201, al massimo 50) |
+| `GET / PUT / DELETE /api/variants/{id}` | Legge, sostituisce (`If-Match`, 412) o elimina un CV mirato |
+| `GET /api/variants/{id}/cv.pdf` · `cv.docx` | Il CV mirato come file, costruito dal profilo attuale |
+| `POST /api/translate` | Traduzione automatica IT ↔ EN di testi del CV (503 se il servizio non c'è) |
 
 La documentazione interattiva è su http://localhost:8080/swagger-ui.html: il pulsante *Authorize*
 fa il login su Keycloak. La descrizione OpenAPI è su `/v3/api-docs`.
-Le scelte di modello e API sono in [ADR 0005](adr/0005-profilo-documento-e-api.md).
+Le scelte di modello e API sono in [ADR 0005](adr/0005-profilo-documento-e-api.md); varianti ed
+export in [ADR 0008](adr/0008-varianti-cv-ed-export.md).
 
 ### Sicurezza
 - Il backend è un **OAuth2 Resource Server stateless**. Ogni richiesta sotto `/api` deve avere
@@ -158,6 +168,7 @@ frontend/
 │   ├── auth/config.ts   ← configurazione OIDC (Keycloak, PKCE)
 │   ├── Workspace.tsx    ← area riservata: CV o editor del profilo, import/export JSON, eliminazione
 │   ├── editor/          ← editor del profilo: bozza, validazione, campi IT/EN, stile
+│   ├── variants/        ← CV mirati: pagina, anteprima (applyVariant = regole del backend)
 │   ├── CvView.tsx       ← il componente che disegna il CV (toolbar, sezioni, footer)
 │   ├── api/             ← client HTTP, tipi dell'API, conversione profilo → vista
 │   ├── data/types.ts    ← tipi della vista del CV
@@ -251,6 +262,10 @@ npm run dev                             # http://localhost:5173
 - http://localhost:5173 mostra la pagina iniziale: *Accedi* porta al login su Keycloak.
 - http://localhost:5173/demo mostra il CV con i dati di esempio, senza login.
 - http://localhost:5173/demo/editor apre l'editor su un profilo fittizio; le modifiche restano nella scheda.
+- http://localhost:5173/demo/variants mostra i CV mirati sullo stesso profilo fittizio (senza PDF/DOCX).
+- Traduzione automatica nell'editor (facoltativa): `docker compose --profile translator up -d` avvia
+  anche il servizio `translator/` su `127.0.0.1:8090`. La prima volta l'immagine scarica e converte
+  i modelli e ci vogliono alcuni minuti ([ADR 0009](adr/0009-traduzione-automatica.md)).
 
 Prima va avviato lo stack (Postgres), poi il backend. Il frontend si può avviare in qualsiasi momento.
 

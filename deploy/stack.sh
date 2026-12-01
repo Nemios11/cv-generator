@@ -116,15 +116,31 @@ lock() {
 }
 
 require_images() {
-  local name
+  local name translator
   for name in "${release_components[@]}"; do
     image_exists "$(image_name "$name" "$1")" \
       || die "image $(image_name "$name" "$1") not found: run bash deploy/build.sh $1"
   done
+  translator="$(translator_of "$1")"
+  if [[ -n "$translator" ]]; then
+    image_exists "$(image_name translator "$translator")" \
+      || die "image $(image_name translator "$translator") not found: run bash deploy/build.sh ${1%-drill}"
+  fi
 }
 
 deploy_version() { # version: true if every service ends up healthy
-  CV_VERSION="$1" compose up -d --wait --wait-timeout "${CV_DEPLOY_TIMEOUT:-300}" >&2
+  local translator
+  translator="$(translator_of "$1")"
+  if [[ -n "$translator" ]]; then
+    log "$env: with translator $translator"
+    CV_VERSION="$1" TRANSLATOR_VERSION="$translator" COMPOSE_PROFILES=translator \
+      compose up -d --wait --wait-timeout "${CV_DEPLOY_TIMEOUT:-300}" >&2
+  else
+    # A version from before the translator (e.g. a rollback target): stop the
+    # translator of a newer version, if it is running.
+    CV_VERSION=none COMPOSE_PROFILES=translator compose rm --stop --force translator >&2 2>/dev/null || true
+    CV_VERSION="$1" compose up -d --wait --wait-timeout "${CV_DEPLOY_TIMEOUT:-300}" >&2
+  fi
 }
 
 # --- Status -------------------------------------------------------------------
@@ -223,9 +239,10 @@ case "$action" in
   status)  status "$@" ;;
   history) [[ -f "$history_file" ]] && cat "$history_file" || true ;;
   version) running_version ;;
-  ps)      CV_VERSION=none compose ps ;;
-  logs)    CV_VERSION=none compose logs --no-color "$@" ;;
-  down)    CV_VERSION=none compose down ;;
-  destroy) CV_VERSION=none compose down --volumes ;;
+  # The translator profile is on so that these commands also see the translator.
+  ps)      CV_VERSION=none COMPOSE_PROFILES=translator compose ps ;;
+  logs)    CV_VERSION=none COMPOSE_PROFILES=translator compose logs --no-color "$@" ;;
+  down)    CV_VERSION=none COMPOSE_PROFILES=translator compose down ;;
+  destroy) CV_VERSION=none COMPOSE_PROFILES=translator compose down --volumes ;;
   *) usage >&2; exit 2 ;;
 esac

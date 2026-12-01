@@ -8,6 +8,11 @@ export interface TextDto {
   en?: string;
 }
 
+/** A list element (bullet, highlight, skill). The id is generated when omitted. */
+export interface ItemDto extends TextDto {
+  id?: string;
+}
+
 export interface HeaderDto {
   fullName: string;
   headline?: TextDto;
@@ -27,7 +32,7 @@ export interface ExperienceDto {
   location?: TextDto;
   start: string;
   end?: string | null;
-  bullets?: TextDto[];
+  bullets?: ItemDto[];
   technologies?: string[];
 }
 
@@ -35,7 +40,7 @@ export interface ProjectDto {
   id?: string;
   name: TextDto;
   description?: TextDto;
-  highlights?: TextDto[];
+  highlights?: ItemDto[];
   technologies?: string[];
   url?: string | null;
 }
@@ -43,7 +48,7 @@ export interface ProjectDto {
 export interface SkillGroupDto {
   id?: string;
   name: TextDto;
-  items?: TextDto[];
+  items?: ItemDto[];
 }
 
 export interface EducationDto {
@@ -78,6 +83,23 @@ export interface ProfileDto {
   education?: EducationDto[];
   certifications?: CertificationDto[];
   languages?: LanguageDto[];
+}
+
+/**
+ * A targeted CV derived from the profile (ADR 0008). Content is shown unless
+ * its id is in `hidden`; `order` lists entry ids in the order this CV shows
+ * them (the others follow in profile order).
+ */
+export interface VariantDto {
+  id?: string;
+  name: string;
+  language: "it" | "en";
+  template?: "ats";
+  /** Replaces the profile headline in this CV; empty/null uses the profile one. */
+  headline?: string | null;
+  summary?: string | null;
+  hidden?: string[];
+  order?: string[];
 }
 
 export interface MeDto {

@@ -1,6 +1,6 @@
 package io.github.nemios11.cvgenerator.domain.profile;
 
-import static io.github.nemios11.cvgenerator.domain.profile.Checks.localizedList;
+import static io.github.nemios11.cvgenerator.domain.profile.Checks.textItems;
 import static io.github.nemios11.cvgenerator.domain.profile.Checks.optionalLocalized;
 import static io.github.nemios11.cvgenerator.domain.profile.Checks.optionalUrl;
 import static io.github.nemios11.cvgenerator.domain.profile.Checks.requireId;
@@ -15,7 +15,7 @@ public record Project(
         UUID id,
         LocalizedText name,
         LocalizedText description,
-        List<LocalizedText> highlights,
+        List<TextItem> highlights,
         List<String> technologies,
         String url) {
 
@@ -23,7 +23,7 @@ public record Project(
         id = requireId("id", id);
         name = requireLocalized("name", name);
         description = optionalLocalized(description);
-        highlights = localizedList("highlights", highlights, ProfileLimits.BULLETS);
+        highlights = textItems("highlights", highlights, ProfileLimits.BULLETS);
         technologies = tags("technologies", technologies);
         url = optionalUrl("url", url);
     }

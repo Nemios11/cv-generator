@@ -20,11 +20,19 @@ public record ProfileDto(
         List<CertificationDto> certifications,
         List<LanguageDto> languages) {
 
-    /** Bump when the document shape changes in a non-backward-compatible way. */
+    /**
+     * Bump only for a change the previous version of the API cannot read, which
+     * would break a rollback: prefer additive changes (expand/contract). The
+     * ids of list items (V2 migration) are additive, so this is still 1.
+     */
     public static final int SCHEMA_VERSION = 1;
 
     @Schema(name = "LocalizedText", description = "Text in Italian and English; either may be empty")
     public record TextDto(String it, String en) {}
+
+    @Schema(name = "TextItem", description = "A list element (bullet, highlight, skill) in Italian and English. "
+            + "The id is generated when omitted; CV variants use it to hide the element.")
+    public record ItemDto(UUID id, String it, String en) {}
 
     @Schema(name = "ProfileHeader")
     public record HeaderDto(
@@ -46,7 +54,7 @@ public record ProfileDto(
             TextDto location,
             @Schema(example = "2023-01") String start,
             @Schema(example = "2024-06", description = "Omit for an ongoing position") String end,
-            List<TextDto> bullets,
+            List<ItemDto> bullets,
             List<String> technologies) {}
 
     @Schema(name = "Project")
@@ -54,12 +62,12 @@ public record ProfileDto(
             UUID id,
             TextDto name,
             TextDto description,
-            List<TextDto> highlights,
+            List<ItemDto> highlights,
             List<String> technologies,
             String url) {}
 
     @Schema(name = "SkillGroup")
-    public record SkillGroupDto(UUID id, TextDto name, List<TextDto> items) {}
+    public record SkillGroupDto(UUID id, TextDto name, List<ItemDto> items) {}
 
     @Schema(name = "Education")
     public record EducationDto(

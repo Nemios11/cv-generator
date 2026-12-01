@@ -1,6 +1,7 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import { editorEn, editorIt } from "./editor";
+import { variantsEn, variantsIt } from "./variants";
 
 const resources = {
   it: {
@@ -55,6 +56,7 @@ const resources = {
       createProfile: "Crea profilo",
       demoEditorNote: "Demo: i dati sono fittizi e restano solo in questa scheda.",
       editor: editorIt,
+      variants: variantsIt,
     },
   },
   en: {
@@ -108,6 +110,7 @@ const resources = {
       createProfile: "Create profile",
       demoEditorNote: "Demo: the data is fictional and stays in this tab only.",
       editor: editorEn,
+      variants: variantsEn,
     },
   },
 } as const;

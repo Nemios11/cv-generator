@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Mail, Phone, Globe, MapPin, Printer } from "lucide-react";
 import type { CvData, Lang, Localized } from "./data/types";
@@ -62,14 +62,26 @@ export function displayUrl(url: string): string {
  * prints the presentation on screen: dark Portfolio, or the plain ATS layout
  * (black on white, one column, links written out) that parsers read reliably.
  */
-export function CvView({ data }: { data: CvData }) {
+export function CvView({
+  data,
+  preview,
+}: {
+  data: CvData;
+  /**
+   * Preview of a CV variant: ATS layout in the variant language, whatever the
+   * UI language; the toolbar shows `actions` instead of the view switches.
+   */
+  preview?: { lang: Lang; actions: ReactNode };
+}) {
   const { profile, experience, projects, skillGroups, education } = data;
   const certifications = data.certifications ?? [];
   const languages = data.languages ?? [];
-  const { t, i18n } = useTranslation();
-  const [template, setTemplate] = useState<"portfolio" | "ats">("portfolio");
+  const { t: uiT, i18n } = useTranslation();
+  const [chosenTemplate, setTemplate] = useState<"portfolio" | "ats">("portfolio");
+  const template = preview ? "ats" : chosenTemplate;
   const [activeJob, setActiveJob] = useState(0);
-  const lang: Lang = i18n.language.startsWith("it") ? "it" : "en";
+  const lang: Lang = preview?.lang ?? (i18n.language.startsWith("it") ? "it" : "en");
+  const t = preview ? i18n.getFixedT(lang) : uiT;
   /** Text in the current language, falling back to the other one when missing. */
   const tx = (text: Localized): string => text[lang] || text[lang === "it" ? "en" : "it"];
 
@@ -95,29 +107,34 @@ export function CvView({ data }: { data: CvData }) {
             <MapPin size={14} aria-hidden="true" />
             {tx(profile.location)}
           </span>
-          <button
-            type="button"
-            aria-label={t("switchLanguage")}
-            onClick={() => i18n.changeLanguage(lang === "en" ? "it" : "en")}
-          >
-            {lang === "en" ? "IT" : "EN"}
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              setTemplate(template === "portfolio" ? "ats" : "portfolio")
-            }
-          >
-            {template === "portfolio" ? t("atsView") : t("portfolioView")}
-          </button>
-          <button
-            type="button"
-            className="primary"
-            onClick={() => window.print()}
-          >
-            <Printer size={15} aria-hidden="true" />
-            {ats ? t("downloadAts") : t("download")}
-          </button>
+          {preview ? preview.actions : null}
+          {preview ? null : (
+            <>
+              <button
+                type="button"
+                aria-label={t("switchLanguage")}
+                onClick={() => i18n.changeLanguage(lang === "en" ? "it" : "en")}
+              >
+                {lang === "en" ? "IT" : "EN"}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setTemplate(template === "portfolio" ? "ats" : "portfolio")
+                }
+              >
+                {template === "portfolio" ? t("atsView") : t("portfolioView")}
+              </button>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => window.print()}
+              >
+                <Printer size={15} aria-hidden="true" />
+                {ats ? t("downloadAts") : t("download")}
+              </button>
+            </>
+          )}
         </div>
       </nav>
       <header className="hero">

@@ -3,6 +3,7 @@ import type {
   EducationDto,
   ExperienceDto,
   HeaderDto,
+  ItemDto,
   LanguageDto,
   ProfileDto,
   ProjectDto,
@@ -19,6 +20,9 @@ import type {
  */
 
 export type Text = { it: string; en: string };
+
+/** A list element with a stable id (variants can hide it). */
+export type Item = Text & { id: string };
 
 export interface DraftHeader {
   fullName: string;
@@ -41,7 +45,7 @@ export interface DraftExperience {
   /** "" while the user has not chosen; ignored when ongoing. */
   end: string;
   ongoing: boolean;
-  bullets: Text[];
+  bullets: Item[];
   technologies: string[];
 }
 
@@ -49,7 +53,7 @@ export interface DraftProject {
   id: string;
   name: Text;
   description: Text;
-  highlights: Text[];
+  highlights: Item[];
   technologies: string[];
   url: string;
 }
@@ -57,7 +61,7 @@ export interface DraftProject {
 export interface DraftSkillGroup {
   id: string;
   name: Text;
-  items: Text[];
+  items: Item[];
 }
 
 export interface DraftEducation {
@@ -123,6 +127,7 @@ export function newId(): string {
 }
 
 export const emptyText = (): Text => ({ it: "", en: "" });
+export const emptyItem = (): Item => ({ id: newId(), it: "", en: "" });
 
 export const create = {
   experience: (): DraftExperience => ({
@@ -167,6 +172,7 @@ export const create = {
 // ------------------------------------------------------------- API → draft
 
 const text = (t?: TextDto | null): Text => ({ it: t?.it ?? "", en: t?.en ?? "" });
+const item = (t: ItemDto): Item => ({ id: t.id ?? newId(), it: t.it ?? "", en: t.en ?? "" });
 const str = (s?: string | null): string => s ?? "";
 
 export function toDraft(p: ProfileDto): Draft {
@@ -191,21 +197,21 @@ export function toDraft(p: ProfileDto): Draft {
       start: str(e.start),
       end: str(e.end),
       ongoing: !e.end,
-      bullets: (e.bullets ?? []).map(text),
+      bullets: (e.bullets ?? []).map(item),
       technologies: e.technologies ?? [],
     })),
     projects: (p.projects ?? []).map((x) => ({
       id: x.id ?? newId(),
       name: text(x.name),
       description: text(x.description),
-      highlights: (x.highlights ?? []).map(text),
+      highlights: (x.highlights ?? []).map(item),
       technologies: x.technologies ?? [],
       url: str(x.url),
     })),
     skillGroups: (p.skillGroups ?? []).map((s) => ({
       id: s.id ?? newId(),
       name: text(s.name),
-      items: (s.items ?? []).map(text),
+      items: (s.items ?? []).map(item),
     })),
     education: (p.education ?? []).map((e) => ({
       id: e.id ?? newId(),
@@ -237,7 +243,8 @@ const trimText = (t: Text): TextDto => ({ it: t.it.trim(), en: t.en.trim() });
 const isBlank = (t: Text): boolean => !t.it.trim() && !t.en.trim();
 const orNull = (s: string): string | null => s.trim() || null;
 /** Blank rows (an empty bullet the user added and left) are dropped. */
-const texts = (list: Text[]): TextDto[] => list.filter((t) => !isBlank(t)).map(trimText);
+const items = (list: Item[]): ItemDto[] =>
+  list.filter((t) => !isBlank(t)).map((t) => ({ id: t.id, ...trimText(t) }));
 
 /** Trimmed, non-blank tags; duplicates (ignoring case) keep the first spelling. */
 export function cleanTags(tags: string[]): string[] {
@@ -276,7 +283,7 @@ export function toPayload(d: Draft): ProfileDto {
         location: trimText(e.location),
         start: e.start.trim(),
         end: e.ongoing ? null : orNull(e.end),
-        bullets: texts(e.bullets),
+        bullets: items(e.bullets),
         technologies: cleanTags(e.technologies),
       }),
     ),
@@ -285,13 +292,13 @@ export function toPayload(d: Draft): ProfileDto {
         id: x.id,
         name: trimText(x.name),
         description: trimText(x.description),
-        highlights: texts(x.highlights),
+        highlights: items(x.highlights),
         technologies: cleanTags(x.technologies),
         url: orNull(x.url),
       }),
     ),
     skillGroups: d.skillGroups.map(
-      (s): SkillGroupDto => ({ id: s.id, name: trimText(s.name), items: texts(s.items) }),
+      (s): SkillGroupDto => ({ id: s.id, name: trimText(s.name), items: items(s.items) }),
     ),
     education: d.education.map(
       (e): EducationDto => ({

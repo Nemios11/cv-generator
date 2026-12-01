@@ -12,10 +12,12 @@ import io.github.nemios11.cvgenerator.domain.profile.Period;
 import io.github.nemios11.cvgenerator.domain.profile.ProfileHeader;
 import io.github.nemios11.cvgenerator.domain.profile.Project;
 import io.github.nemios11.cvgenerator.domain.profile.SkillGroup;
+import io.github.nemios11.cvgenerator.domain.profile.TextItem;
 import io.github.nemios11.cvgenerator.profile.ProfileDto.CertificationDto;
 import io.github.nemios11.cvgenerator.profile.ProfileDto.EducationDto;
 import io.github.nemios11.cvgenerator.profile.ProfileDto.ExperienceDto;
 import io.github.nemios11.cvgenerator.profile.ProfileDto.HeaderDto;
+import io.github.nemios11.cvgenerator.profile.ProfileDto.ItemDto;
 import io.github.nemios11.cvgenerator.profile.ProfileDto.LanguageDto;
 import io.github.nemios11.cvgenerator.profile.ProfileDto.ProjectDto;
 import io.github.nemios11.cvgenerator.profile.ProfileDto.SkillGroupDto;
@@ -65,16 +67,16 @@ public final class ProfileMapper {
         }
         Period period = at("period", () -> new Period(start, month("end", e.end())));
         return new Experience(id(e.id()), e.company(), text("role", e.role()), text("location", e.location()),
-                period, texts("bullets", e.bullets()), e.technologies());
+                period, items("bullets", e.bullets()), e.technologies());
     }
 
     private static Project project(ProjectDto p) {
         return new Project(id(p.id()), text("name", p.name()), text("description", p.description()),
-                texts("highlights", p.highlights()), p.technologies(), p.url());
+                items("highlights", p.highlights()), p.technologies(), p.url());
     }
 
     private static SkillGroup skillGroup(SkillGroupDto s) {
-        return new SkillGroup(id(s.id()), text("name", s.name()), texts("items", s.items()));
+        return new SkillGroup(id(s.id()), text("name", s.name()), items("items", s.items()));
     }
 
     private static Education education(EducationDto e) {
@@ -95,8 +97,8 @@ public final class ProfileMapper {
         return dto == null ? null : at(field, () -> LocalizedText.of(dto.it(), dto.en()));
     }
 
-    private static List<LocalizedText> texts(String field, List<TextDto> dtos) {
-        return each(field, dtos, (dto) -> LocalizedText.of(dto.it(), dto.en()));
+    private static List<TextItem> items(String field, List<ItemDto> dtos) {
+        return each(field, dtos, (dto) -> new TextItem(id(dto.id()), at("text", () -> LocalizedText.of(dto.it(), dto.en()))));
     }
 
     private static YearMonth month(String field, String value) {
@@ -161,8 +163,8 @@ public final class ProfileMapper {
         return new TextDto(t.it(), t.en());
     }
 
-    private static List<TextDto> dtos(List<LocalizedText> texts) {
-        return map(texts, ProfileMapper::dto);
+    private static List<ItemDto> dtos(List<TextItem> items) {
+        return map(items, i -> new ItemDto(i.id(), i.text().it(), i.text().en()));
     }
 
     private static String str(YearMonth month) {

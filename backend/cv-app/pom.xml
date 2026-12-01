@@ -18,6 +18,9 @@
         <!-- The only runnable module: re-enables spring-boot:run (skipped in the parent). -->
         <spring-boot.run.skip>false</spring-boot.run.skip>
         <springdoc.version>3.2.1</springdoc.version>
+        <!-- CV export (ADR 0002: Apache/LGPL only). -->
+        <openhtmltopdf.version>1.1.114</openhtmltopdf.version>
+        <poi.version>6.0.0</poi.version>
     </properties>
 
     <dependencies>
@@ -68,6 +71,19 @@
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
             <version>${springdoc.version}</version>
+        </dependency>
+
+        <!-- PDF from XHTML (LGPL 2.1+, on Apache PDFBox) -->
+        <dependency>
+            <groupId>io.github.openhtmltopdf</groupId>
+            <artifactId>openhtmltopdf-pdfbox</artifactId>
+            <version>${openhtmltopdf.version}</version>
+        </dependency>
+        <!-- DOCX (Apache 2.0) -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>${poi.version}</version>
         </dependency>
 
         <dependency>

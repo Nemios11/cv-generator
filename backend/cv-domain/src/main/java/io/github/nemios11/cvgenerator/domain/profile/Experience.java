@@ -1,6 +1,6 @@
 package io.github.nemios11.cvgenerator.domain.profile;
 
-import static io.github.nemios11.cvgenerator.domain.profile.Checks.localizedList;
+import static io.github.nemios11.cvgenerator.domain.profile.Checks.textItems;
 import static io.github.nemios11.cvgenerator.domain.profile.Checks.optionalLocalized;
 import static io.github.nemios11.cvgenerator.domain.profile.Checks.requireId;
 import static io.github.nemios11.cvgenerator.domain.profile.Checks.requireLocalized;
@@ -17,7 +17,7 @@ public record Experience(
         LocalizedText role,
         LocalizedText location,
         Period period,
-        List<LocalizedText> bullets,
+        List<TextItem> bullets,
         List<String> technologies) {
 
     public Experience {
@@ -28,7 +28,7 @@ public record Experience(
         if (period == null) {
             throw new InvalidProfileException("period", "is required");
         }
-        bullets = localizedList("bullets", bullets, ProfileLimits.BULLETS);
+        bullets = textItems("bullets", bullets, ProfileLimits.BULLETS);
         technologies = tags("technologies", technologies);
     }
 }

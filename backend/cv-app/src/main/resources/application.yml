@@ -50,3 +50,9 @@ management:
 logging:
   level:
     root: INFO
+
+cv:
+  translator:
+    # Machine translation service (translator/, ADR 0009). In the deployed
+    # environments it is http://translator:8090 on the internal network.
+    url: ${TRANSLATOR_URL:http://localhost:8090}

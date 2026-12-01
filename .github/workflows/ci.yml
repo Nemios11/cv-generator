@@ -95,7 +95,10 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Build the images of this commit
         id: build
-        run: echo "version=$(bash deploy/build.sh)" >> "$GITHUB_OUTPUT"
+        run: |
+          # Assigned first: inside "echo ... $(...)" a failed build would go unnoticed.
+          version="$(bash deploy/build.sh)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Deploy to an ephemeral staging on the runner
         run: bash deploy/stack.sh staging release "${{ steps.build.outputs.version }}"
       - name: Smoke test
@@ -105,6 +108,7 @@ jobs:
         env:
           CI: "true"
           E2E_AUTH: "1"
+          E2E_TRANSLATOR: "1"
           E2E_BASE_URL: http://localhost:8380
         run: |
           npm ci
@@ -155,7 +159,9 @@ jobs:
           name: backend-jar
           path: dist
       - name: Start Postgres and Keycloak
-        run: docker compose up -d --wait --wait-timeout 300
+        # The translator is built here from translator/ (models downloaded and
+        # converted in the image build), so the e2e covers machine translation.
+        run: docker compose --profile translator up -d --build --wait --wait-timeout 900
       - name: Keycloak realm is published
         run: curl -fsS http://localhost:8180/realms/cv-generator/.well-known/openid-configuration | grep -q '"issuer":"http://localhost:8180/realms/cv-generator"'
       - name: Start the API
@@ -178,6 +184,7 @@ jobs:
         env:
           CI: "true"
           E2E_AUTH: "1"
+          E2E_TRANSLATOR: "1"
         run: |
           npm ci
           npx playwright install --with-deps chromium
@@ -185,8 +192,8 @@ jobs:
       - name: Logs on failure
         if: failure()
         run: |
-          docker compose logs --no-color
+          docker compose --profile translator logs --no-color
           cat api.log || true
       - name: Tear down
         if: always()
-        run: docker compose down -v
+        run: docker compose --profile translator down -v
