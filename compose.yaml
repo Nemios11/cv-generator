@@ -59,7 +59,9 @@ services:
   # The first build downloads and converts the models (a few minutes).
   translator:
     profiles: [translator]
-    build: ./translator
+    build:
+      context: ./translator
+      dockerfile: Containerfile
     image: localhost/cv-generator-translator:dev
     ports:
       - "127.0.0.1:8090:8090"
