@@ -66,6 +66,25 @@ test('sign in with PKCE, create, edit, read and delete the own profile', async (
   await page.getByRole('button', { name: 'View CV' }).click();
   await expect(page.getByRole('heading', { level: 2 })).toHaveText('Senior test engineer');
 
+  // A targeted CV in Italian, downloaded as PDF and DOCX built by the backend.
+  await page.getByRole('button', { name: 'Targeted CVs' }).click();
+  await page.getByRole('button', { name: 'New CV' }).click();
+  await page.getByLabel('Name').fill('QA');
+  await page.getByLabel('CV language').selectOption('it');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('CV saved.')).toBeVisible();
+  for (const format of ['PDF', 'DOCX']) {
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: format, exact: true }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe(`CV Demo Example - QA.${format.toLowerCase()}`);
+    const path = await file.path();
+    const { size } = await import('node:fs').then((fs) => fs.promises.stat(path));
+    expect(size).toBeGreaterThan(1000);
+  }
+  await page.getByRole('button', { name: 'View CV' }).click();
+
+  // Deleting the profile also erases the targeted CVs.
   page.once('dialog', (d) => void d.accept());
   await page.getByRole('button', { name: 'Delete profile' }).click();
   await expect(page.getByRole('heading', { name: "You don't have a profile yet" })).toBeVisible();

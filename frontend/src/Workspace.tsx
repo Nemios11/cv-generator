@@ -6,21 +6,43 @@ import { toCvData } from "./api/toCvData";
 import type { MeDto, ProfileDto } from "./api/types";
 import { CvView } from "./CvView";
 import { ProfileEditor } from "./editor/ProfileEditor";
+import { VariantsPage, type VariantBackend } from "./variants/VariantsPage";
 
 type Loaded = { me: MeDto; profile: VersionedProfile | null };
 
-/** The signed-in area: the user's own profile (CV or editor), import/export and deletion. */
+/** The signed-in area: the user's profile (CV, editor, targeted CVs), import/export and deletion. */
 export function Workspace() {
   const auth = useAuth();
   const { t } = useTranslation();
   const [state, setState] = useState<Loaded | null>(null);
   const [message, setMessage] = useState<{ kind: "error" | "info"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [editing, setEditing] = useState(false);
+  const [view, setView] = useState<"cv" | "edit" | "variants">("cv");
+  const editing = view === "edit";
+  /** Unsaved changes on the variants page, checked before leaving it. */
+  const variantsDirty = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const accessToken = auth.user?.access_token;
   const api = useMemo(() => new ApiClient(() => accessToken), [accessToken]);
+  const variantBackend = useMemo<VariantBackend>(
+    () => ({
+      list: () => api.listVariants(),
+      get: (id) => api.getVariant(id),
+      create: (v) => api.createVariant(v),
+      save: (id, v, etag) => api.saveVariant(id, v, etag),
+      remove: (id) => api.deleteVariant(id),
+      download: (id, format) => api.downloadVariant(id, format),
+    }),
+    [api],
+  );
+
+  function go(next: "cv" | "edit" | "variants") {
+    if (view === "variants" && variantsDirty.current && !window.confirm(t("editor.confirmDiscard"))) return;
+    variantsDirty.current = false;
+    setMessage(null);
+    setView(next);
+  }
 
   const describe = useCallback(
     (error: unknown): string => {
@@ -114,7 +136,7 @@ export function Workspace() {
     const fullName = String(new FormData(event.currentTarget).get("fullName") ?? "").trim();
     if (fullName) {
       void save({ header: { fullName } }, null, t("created")).then((ok) => {
-        if (ok) setEditing(true);
+        if (ok) setView("edit");
       });
     }
   }
@@ -127,11 +149,21 @@ export function Workspace() {
         <span>{state ? t("greeting", { name: greetingName }) : t("loading")}</span>
         <div className="app-actions">
           {state?.profile && !editing ? (
-            <button type="button" disabled={busy} onClick={() => setEditing(true)}>
+            <button type="button" disabled={busy} onClick={() => go("edit")}>
               {t("editor.edit")}
             </button>
           ) : null}
-          <button type="button" disabled={busy || !state || editing} onClick={() => fileInput.current?.click()}>
+          {state?.profile && view === "cv" ? (
+            <button type="button" disabled={busy} onClick={() => go("variants")}>
+              {t("variants.open")}
+            </button>
+          ) : null}
+          {state?.profile && view === "variants" ? (
+            <button type="button" disabled={busy} onClick={() => go("cv")}>
+              {t("editor.showCv")}
+            </button>
+          ) : null}
+          <button type="button" disabled={busy || !state || view !== "cv"} onClick={() => fileInput.current?.click()}>
             {t("importJson")}
           </button>
           <input
@@ -146,10 +178,10 @@ export function Workspace() {
               if (file) void onImport(file);
             }}
           />
-          <button type="button" disabled={busy || !state?.profile || editing} onClick={onExport}>
+          <button type="button" disabled={busy || !state?.profile || view !== "cv"} onClick={onExport}>
             {t("exportJson")}
           </button>
-          <button type="button" disabled={busy || !state?.profile || editing} onClick={onDelete}>
+          <button type="button" disabled={busy || !state?.profile || view !== "cv"} onClick={onDelete}>
             {t("deleteProfile")}
           </button>
           <button type="button" onClick={() => void auth.signoutRedirect()}>
@@ -157,7 +189,7 @@ export function Workspace() {
           </button>
         </div>
       </div>
-      {message && !editing ? (
+      {message && view === "cv" ? (
         <p className={`notice ${message.kind}`} role={message.kind === "error" ? "alert" : "status"}>
           {message.text}
         </p>
@@ -168,10 +200,20 @@ export function Workspace() {
           busy={busy}
           notice={message}
           onSave={(profile) => save(profile, state.profile?.etag ?? null, t("editor.saved"))}
-          onClose={() => setEditing(false)}
+          onClose={() => setView("cv")}
         />
       ) : null}
-      {state?.profile && !editing ? <CvView data={toCvData(state.profile.profile)} /> : null}
+      {state?.profile && view === "variants" ? (
+        <VariantsPage
+          profile={state.profile.profile}
+          backend={variantBackend}
+          describe={describe}
+          onDirtyChange={(dirty) => {
+            variantsDirty.current = dirty;
+          }}
+        />
+      ) : null}
+      {state?.profile && view === "cv" ? <CvView data={toCvData(state.profile.profile)} /> : null}
       {state && !state.profile ? (
         <main className="landing">
           <h1>{t("noProfileTitle")}</h1>

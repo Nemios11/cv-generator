@@ -267,7 +267,7 @@ export function move<T>(list: T[], from: number, to: number): T[] {
   return copy;
 }
 
-/** Move up / move down / remove buttons of a list item. */
+/** Move up / move down / remove buttons of a list item (remove only with `onRemove`). */
 export function ItemControls({
   index,
   count,
@@ -279,7 +279,7 @@ export function ItemControls({
   count: number;
   name: string;
   onMove: (to: number) => void;
-  onRemove: () => void;
+  onRemove?: () => void;
 }) {
   const { t } = useTranslation();
   return (
@@ -304,15 +304,17 @@ export function ItemControls({
       >
         <ArrowDown size={15} aria-hidden="true" />
       </button>
-      <button
-        type="button"
-        className="icon-button danger"
-        aria-label={t("editor.remove", { name })}
-        title={t("editor.remove", { name })}
-        onClick={onRemove}
-      >
-        <Trash2 size={15} aria-hidden="true" />
-      </button>
+      {onRemove ? (
+        <button
+          type="button"
+          className="icon-button danger"
+          aria-label={t("editor.remove", { name })}
+          title={t("editor.remove", { name })}
+          onClick={onRemove}
+        >
+          <Trash2 size={15} aria-hidden="true" />
+        </button>
+      ) : null}
     </div>
   );
 }

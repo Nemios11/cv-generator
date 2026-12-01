@@ -85,6 +85,23 @@ export interface ProfileDto {
   languages?: LanguageDto[];
 }
 
+/**
+ * A targeted CV derived from the profile (ADR 0008). Content is shown unless
+ * its id is in `hidden`; `order` lists entry ids in the order this CV shows
+ * them (the others follow in profile order).
+ */
+export interface VariantDto {
+  id?: string;
+  name: string;
+  language: "it" | "en";
+  template?: "ats";
+  /** Replaces the profile headline in this CV; empty/null uses the profile one. */
+  headline?: string | null;
+  summary?: string | null;
+  hidden?: string[];
+  order?: string[];
+}
+
 export interface MeDto {
   id: string;
   username?: string;

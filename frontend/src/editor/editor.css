@@ -151,6 +151,11 @@
     color-scheme: dark;
 }
 
+.editor ::placeholder {
+    color: var(--faint);
+    opacity: 1;
+}
+
 .editor textarea {
     resize: vertical;
     line-height: 1.5;
@@ -322,6 +327,69 @@
     font: inherit;
     font-size: 15px;
     cursor: pointer;
+}
+
+/* CV variants: the selection of profile content. */
+
+.editor-nav .add-button {
+    margin: 0 0 12px;
+}
+
+.editor-nav a[aria-current="true"] {
+    color: var(--ink);
+    border-left-color: var(--accent);
+}
+
+.selection,
+.selection-items {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.selection > li {
+    border-top: 1px solid var(--line);
+    padding: 6px 0;
+}
+
+.selection > li.is-hidden > .selection-row .checkbox {
+    color: var(--faint);
+    text-decoration: line-through;
+}
+
+.selection-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.selection .checkbox {
+    margin: 0;
+    align-items: flex-start;
+    line-height: 1.4;
+}
+
+.selection .checkbox input {
+    flex: none;
+    margin-top: 2px;
+}
+
+.selection-items {
+    display: grid;
+    gap: 6px;
+    padding: 6px 0 6px 26px;
+}
+
+.selection-items .checkbox {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.editor-footer-actions .icon-text {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
 }
 
 @media screen and (max-width: 800px) {

@@ -26,11 +26,32 @@ export const sampleProfile: ProfileDto = {
       end: null,
       bullets: [
         {
+          id: "6f1d2c3a-0000-4000-8000-000000000011",
           it: "[ESEMPIO] Sviluppo microservizi per un portale di vendita.",
           en: "[SAMPLE] I build microservices for a sales portal.",
         },
       ],
       technologies: ["Java", "Spring Boot", "PostgreSQL"],
+    },
+    {
+      id: "6f1d2c3a-0000-4000-8000-000000000004",
+      company: "Example Consulting",
+      role: { it: "Sviluppatore software", en: "Software developer" },
+      start: "2019-03",
+      end: "2022-12",
+      bullets: [
+        {
+          id: "6f1d2c3a-0000-4000-8000-000000000012",
+          it: "[ESEMPIO] Componenti di integrazione con messaggistica asincrona.",
+          en: "[SAMPLE] Integration components based on asynchronous messaging.",
+        },
+        {
+          id: "6f1d2c3a-0000-4000-8000-000000000013",
+          it: "[ESEMPIO] Manutenzione di un'applicazione gestionale.",
+          en: "[SAMPLE] Maintenance of a back-office application.",
+        },
+      ],
+      technologies: ["Java", "Kafka"],
     },
   ],
   skillGroups: [
@@ -38,8 +59,8 @@ export const sampleProfile: ProfileDto = {
       id: "6f1d2c3a-0000-4000-8000-000000000002",
       name: { it: "Linguaggi", en: "Languages" },
       items: [
-        { it: "Java", en: "Java" },
-        { it: "TypeScript", en: "TypeScript" },
+        { id: "6f1d2c3a-0000-4000-8000-000000000021", it: "Java", en: "Java" },
+        { id: "6f1d2c3a-0000-4000-8000-000000000022", it: "TypeScript", en: "TypeScript" },
       ],
     },
   ],

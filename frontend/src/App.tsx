@@ -8,6 +8,8 @@ import { CvView } from "./CvView";
 import { sampleCv } from "./data/sample";
 import { sampleProfile } from "./data/sampleProfile";
 import { ProfileEditor } from "./editor/ProfileEditor";
+import { demoVariantBackend } from "./data/demoVariants";
+import { VariantsPage } from "./variants/VariantsPage";
 import { LanguageToggle } from "./LanguageToggle";
 import { Workspace } from "./Workspace";
 
@@ -15,11 +17,15 @@ import { Workspace } from "./Workspace";
  * Routes:
  *  - /demo         the CV rendered from fictional sample data, no login required;
  *  - /demo/editor  the profile editor on fictional data, kept only in memory;
+ *  - /demo/variants targeted CVs on the same fictional profile, in memory;
  *  - /             sign-in, then the user's own profile.
  */
 export default function App() {
   if (window.location.pathname.startsWith("/demo/editor")) {
     return <DemoEditor />;
+  }
+  if (window.location.pathname.startsWith("/demo/variants")) {
+    return <DemoVariants />;
   }
   if (window.location.pathname.startsWith("/demo")) {
     return <CvView data={sampleCv} />;
@@ -110,6 +116,29 @@ function DemoEditor() {
       ) : (
         <CvView data={toCvData(profile)} />
       )}
+    </>
+  );
+}
+
+/** Targeted CVs without an account: in memory, no PDF/DOCX (built by the backend). */
+function DemoVariants() {
+  const { t } = useTranslation();
+  const [backend] = useState(demoVariantBackend);
+  return (
+    <>
+      <div className="app-bar">
+        <span>
+          {t("demoEditorNote")} {t("variants.demoNoDownload")}
+        </span>
+      </div>
+      <VariantsPage
+        profile={sampleProfile}
+        backend={backend}
+        describe={(e) => String(e)}
+        onDirtyChange={(dirty) => {
+          document.title = dirty ? "* CV" : "CV";
+        }}
+      />
     </>
   );
 }
