@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import io.github.nemios11.cvgenerator.profile.ProfileFixtures;
+import java.util.List;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +27,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Full application against a real PostgreSQL (Testcontainers) with Flyway
@@ -49,6 +51,9 @@ class ApplicationIntegrationTest {
 
     @Autowired
     JdbcClient jdbc;
+
+    @Autowired
+    JsonMapper json;
 
     @MockitoBean
     JwtDecoder jwtDecoder;
@@ -92,6 +97,25 @@ class ApplicationIntegrationTest {
         mvc.perform(delete("/api/profile").with(CAROL)).andExpect(status().isNoContent());
         assertThat(jdbc.sql("SELECT count(*) FROM career_profile WHERE owner_id = 'carol'")
                 .query(Long.class).single()).isZero();
+    }
+
+    /** The list item DTO of the previous version of the API: no id. */
+    record PreviousItem(String it, String en) {}
+
+    record PreviousExperience(String company, List<PreviousItem> bullets) {}
+
+    /**
+     * Rollback safety of the V2 migration: the documents now have an id on each
+     * list item, and the JsonMapper of the application (the one the previous
+     * version used to read them) ignores properties it does not know.
+     */
+    @Test
+    void thePreviousApiVersionIgnoresTheItemIds() {
+        PreviousExperience read = json.readValue(
+                "{\"company\": \"Acme\", \"bullets\": [{\"id\": \"00000000-0000-4000-8000-000000000001\", "
+                        + "\"it\": \"uno\", \"en\": \"one\"}]}",
+                PreviousExperience.class);
+        assertThat(read.bullets()).containsExactly(new PreviousItem("uno", "one"));
     }
 
     @Test

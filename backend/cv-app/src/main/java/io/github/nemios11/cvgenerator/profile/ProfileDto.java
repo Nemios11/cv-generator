@@ -21,10 +21,11 @@ public record ProfileDto(
         List<LanguageDto> languages) {
 
     /**
-     * Bump when the stored document changes in a way that needs a migration.
-     * 2: list items (bullets, highlights, skills) carry an id (V2 migration).
+     * Bump only for a change the previous version of the API cannot read, which
+     * would break a rollback: prefer additive changes (expand/contract). The
+     * ids of list items (V2 migration) are additive, so this is still 1.
      */
-    public static final int SCHEMA_VERSION = 2;
+    public static final int SCHEMA_VERSION = 1;
 
     @Schema(name = "LocalizedText", description = "Text in Italian and English; either may be empty")
     public record TextDto(String it, String en) {}

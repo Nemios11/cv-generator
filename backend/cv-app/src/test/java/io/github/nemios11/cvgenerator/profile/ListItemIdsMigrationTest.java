@@ -14,7 +14,11 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** V2 gives an id to every list item of the profiles stored with schema version 1. */
+/**
+ * V2 gives an id to every list item of the stored profiles, keeping the schema
+ * version the previous API version accepts (rollback; see also
+ * ApplicationIntegrationTest#thePreviousApiVersionIgnoresTheItemIds).
+ */
 @Testcontainers(disabledWithoutDocker = true)
 class ListItemIdsMigrationTest {
 
@@ -49,7 +53,8 @@ class ListItemIdsMigrationTest {
                 ResultSet rs = db.createStatement()
                         .executeQuery("SELECT document, schema_version, version FROM career_profile")) {
             assertThat(rs.next()).isTrue();
-            assertThat(rs.getInt("schema_version")).isEqualTo(2);
+            // Expand only: still the schema the previous API version accepts.
+            assertThat(rs.getInt("schema_version")).isEqualTo(1);
             assertThat(rs.getLong("version")).isEqualTo(8);
 
             JsonNode doc = JsonMapper.builder().build().readTree(rs.getString("document"));

@@ -23,7 +23,7 @@ Decisioni prese con l'utente:
 - Gli id che non esistono più nel profilo (voci eliminate) vengono ignorati.
 - **Template:** solo ATS per ora. Il Portfolio arriva in M5.
 
-### Id stabili per gli elementi delle liste (schema del profilo 2)
+### Id stabili per gli elementi delle liste
 - Per nascondere un singolo punto serve un'identità che sopravviva a modifiche e riordini.
   La posizione non basta.
 - Punti delle esperienze, contributi dei progetti e competenze diventano `TextItem(id, testo)`.
@@ -32,6 +32,11 @@ Decisioni prese con l'utente:
 - La migrazione `V2` assegna un id agli elementi salvati e conserva ordine e id già presenti.
   Incrementa anche la versione della riga, così un editor aperto con l'ETag vecchio ricarica prima
   di salvare.
+- La modifica è solo **additiva** (*expand/contract*, `deploy/README.md`) e `schema_version` resta 1:
+  - la versione precedente dell'API legge i documenti ignorando il campo `id`, quindi un rollback
+    continua a funzionare;
+  - un profilo salvato dalla versione precedente perde gli id, e il codice nuovo li rigenera. Nel
+    caso peggiore un punto nascosto in una variante ricompare, ma nessun dato va perso.
 
 ### Persistenza e API
 - La tabella `cv_variant` ha un documento JSONB per variante e `owner_id` come chiave d'isolamento,
