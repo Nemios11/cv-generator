@@ -154,14 +154,16 @@ frontend/
 ├── index.html           ← unica pagina HTML; carica /src/main.tsx
 ├── src/
 │   ├── main.tsx         ← punto d'ingresso: monta React nel <div id="root">, carica font, CSS e i18n
-│   ├── App.tsx          ← percorsi: /demo (esempio, senza login) e / (login, poi il proprio profilo)
+│   ├── App.tsx          ← percorsi: /demo e /demo/editor (esempio, senza login) e / (login, poi il proprio profilo)
 │   ├── auth/config.ts   ← configurazione OIDC (Keycloak, PKCE)
-│   ├── Workspace.tsx    ← area riservata: profilo, import/export JSON, eliminazione
+│   ├── Workspace.tsx    ← area riservata: CV o editor del profilo, import/export JSON, eliminazione
+│   ├── editor/          ← editor del profilo: bozza, validazione, campi IT/EN, stile
 │   ├── CvView.tsx       ← il componente che disegna il CV (toolbar, sezioni, footer)
 │   ├── api/             ← client HTTP, tipi dell'API, conversione profilo → vista
 │   ├── data/types.ts    ← tipi della vista del CV
 │   ├── data/sample.ts   ← dati di esempio fittizi (pagina /demo e test)
-│   ├── i18n/index.ts    ← testi dell'interfaccia in IT/EN
+│   ├── data/sampleProfile.ts ← profilo fittizio nel formato dell'API (pagina /demo/editor e test)
+│   ├── i18n/            ← testi dell'interfaccia in IT/EN (editor.ts per l'editor)
 │   ├── styles.css       ← stile del CV: portfolio, ATS, stampa
 │   └── app-shell.css    ← stile di pagina iniziale e area riservata
 ├── scripts/             ← export PDF del prototipo, conversione dei dati del prototipo
@@ -182,6 +184,19 @@ I file `.tsx` sono TypeScript con JSX, la sintassi tipo HTML che React trasforma
   2. `vite build` unisce e minimizza tutto in `dist/`: un `index.html`, JS, CSS e font.
 
   Sono **file statici**: in produzione Node.js non serve, basta un qualunque web server.
+
+### Editor del profilo
+- L'editor lavora su una **bozza locale** (`editor/draft.ts`): il formato dell'API con tutti i campi
+  presenti, così il form non gestisce mai valori mancanti.
+- **Salva** invia l'intero profilo con `PUT /api/profile` e l'ETag della versione letta (`If-Match`).
+  Se il profilo è cambiato altrove, il backend risponde 412 e l'editor lo segnala.
+- `validate()` replica le regole del dominio (`cv-domain`): campi obbligatori, e-mail, telefono, link
+  http(s), mesi `AAAA-MM`, fine non precedente all'inizio. Gli errori compaiono accanto al campo e il
+  salvataggio non parte; il backend resta comunque l'ultimo controllo.
+- I testi hanno un campo per lingua: ne basta uno, perché il CV mostra l'altra lingua se una manca.
+- `toPayload()` pulisce la bozza prima dell'invio: spazi ai bordi, righe vuote, tecnologie duplicate.
+- Le voci nuove ricevono un UUID generato nel browser, che l'API accetta.
+- Uscire con modifiche non salvate chiede conferma.
 
 ### Privacy nel frontend
 - Nessuna risorsa di terze parti: il font Inter è distribuito con l'app (`@fontsource/inter`) e non ci sono CDN né tracker.
@@ -235,6 +250,7 @@ npm run dev                             # http://localhost:5173
 ```
 - http://localhost:5173 mostra la pagina iniziale: *Accedi* porta al login su Keycloak.
 - http://localhost:5173/demo mostra il CV con i dati di esempio, senza login.
+- http://localhost:5173/demo/editor apre l'editor su un profilo fittizio; le modifiche restano nella scheda.
 
 Prima va avviato lo stack (Postgres), poi il backend. Il frontend si può avviare in qualsiasi momento.
 

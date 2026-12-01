@@ -11,7 +11,7 @@ test.skip(!process.env.E2E_AUTH, 'requires the full stack (set E2E_AUTH=1)');
 
 const USER = { username: 'demo', password: 'demo-local-only-password' };
 
-test('sign in with PKCE, create, read and delete the own profile', async ({ page }) => {
+test('sign in with PKCE, create, edit, read and delete the own profile', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Sign in' }).click();
 
@@ -36,11 +36,35 @@ test('sign in with PKCE, create, read and delete the own profile', async ({ page
   await expect(page.getByRole('heading', { name: "You don't have a profile yet" })).toBeVisible();
   await page.getByLabel('Full name').fill('Demo Example');
   await page.getByRole('button', { name: 'Create profile' }).click();
+
+  // A new profile opens in the editor: complete it and save through the API.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Edit your profile');
+  await page.getByLabel('Professional title (EN)').fill('Test engineer');
+  await page.getByRole('button', { name: 'Add an experience' }).click();
+  const job = page.locator('#section-experiences .entry-card').last();
+  await job.getByLabel('Company').fill('Example Labs');
+  await job.getByLabel('Role (EN)').fill('QA engineer');
+  await job.getByLabel('Start').fill('2021-04');
+  await job.getByLabel('Current').check();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('All changes saved')).toBeVisible();
+
+  await page.getByRole('button', { name: 'View CV' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Demo Example');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Test engineer');
 
   // The profile is persisted: still there after a reload.
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Demo Example');
+  await expect(page.getByRole('tab', { name: 'Example Labs' })).toBeVisible();
+
+  // Edits keep the version check (ETag): a second save goes through too.
+  await page.getByRole('button', { name: 'Edit profile' }).click();
+  await page.getByLabel('Professional title (EN)').fill('Senior test engineer');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('All changes saved')).toBeVisible();
+  await page.getByRole('button', { name: 'View CV' }).click();
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Senior test engineer');
 
   page.once('dialog', (d) => void d.accept());
   await page.getByRole('button', { name: 'Delete profile' }).click();

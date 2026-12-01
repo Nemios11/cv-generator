@@ -5,16 +5,18 @@ import { ApiClient, ApiError, type VersionedProfile } from "./api/client";
 import { toCvData } from "./api/toCvData";
 import type { MeDto, ProfileDto } from "./api/types";
 import { CvView } from "./CvView";
+import { ProfileEditor } from "./editor/ProfileEditor";
 
 type Loaded = { me: MeDto; profile: VersionedProfile | null };
 
-/** The signed-in area: the user's own profile, import/export and deletion. */
+/** The signed-in area: the user's own profile (CV or editor), import/export and deletion. */
 export function Workspace() {
   const auth = useAuth();
   const { t } = useTranslation();
   const [state, setState] = useState<Loaded | null>(null);
   const [message, setMessage] = useState<{ kind: "error" | "info"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const accessToken = auth.user?.access_token;
@@ -46,13 +48,16 @@ export function Workspace() {
     };
   }, [api, describe]);
 
-  async function run(action: () => Promise<void>) {
+  /** Runs an API action, reporting errors; returns whether it succeeded. */
+  async function run(action: () => Promise<void>): Promise<boolean> {
     setBusy(true);
     setMessage(null);
     try {
       await action();
+      return true;
     } catch (error) {
       setMessage({ kind: "error", text: describe(error) });
+      return false;
     } finally {
       setBusy(false);
     }
@@ -107,7 +112,11 @@ export function Workspace() {
   function onCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fullName = String(new FormData(event.currentTarget).get("fullName") ?? "").trim();
-    if (fullName) void save({ header: { fullName } }, null, t("created"));
+    if (fullName) {
+      void save({ header: { fullName } }, null, t("created")).then((ok) => {
+        if (ok) setEditing(true);
+      });
+    }
   }
 
   const greetingName = state?.me.name || state?.me.username || "";
@@ -117,7 +126,12 @@ export function Workspace() {
       <div className="app-bar">
         <span>{state ? t("greeting", { name: greetingName }) : t("loading")}</span>
         <div className="app-actions">
-          <button type="button" disabled={busy || !state} onClick={() => fileInput.current?.click()}>
+          {state?.profile && !editing ? (
+            <button type="button" disabled={busy} onClick={() => setEditing(true)}>
+              {t("editor.edit")}
+            </button>
+          ) : null}
+          <button type="button" disabled={busy || !state || editing} onClick={() => fileInput.current?.click()}>
             {t("importJson")}
           </button>
           <input
@@ -132,10 +146,10 @@ export function Workspace() {
               if (file) void onImport(file);
             }}
           />
-          <button type="button" disabled={busy || !state?.profile} onClick={onExport}>
+          <button type="button" disabled={busy || !state?.profile || editing} onClick={onExport}>
             {t("exportJson")}
           </button>
-          <button type="button" disabled={busy || !state?.profile} onClick={onDelete}>
+          <button type="button" disabled={busy || !state?.profile || editing} onClick={onDelete}>
             {t("deleteProfile")}
           </button>
           <button type="button" onClick={() => void auth.signoutRedirect()}>
@@ -143,12 +157,21 @@ export function Workspace() {
           </button>
         </div>
       </div>
-      {message ? (
+      {message && !editing ? (
         <p className={`notice ${message.kind}`} role={message.kind === "error" ? "alert" : "status"}>
           {message.text}
         </p>
       ) : null}
-      {state && state.profile ? <CvView data={toCvData(state.profile.profile)} /> : null}
+      {state?.profile && editing ? (
+        <ProfileEditor
+          initial={state.profile.profile}
+          busy={busy}
+          notice={message}
+          onSave={(profile) => save(profile, state.profile?.etag ?? null, t("editor.saved"))}
+          onClose={() => setEditing(false)}
+        />
+      ) : null}
+      {state?.profile && !editing ? <CvView data={toCvData(state.profile.profile)} /> : null}
       {state && !state.profile ? (
         <main className="landing">
           <h1>{t("noProfileTitle")}</h1>
