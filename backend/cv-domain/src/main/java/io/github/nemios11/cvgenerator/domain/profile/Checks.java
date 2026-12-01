@@ -108,12 +108,10 @@ final class Checks {
         return List.copyOf(values);
     }
 
-    /** Localized bullet-like texts: blank entries are not allowed. */
-    static List<LocalizedText> localizedList(String field, List<LocalizedText> values, int maxSize) {
-        List<LocalizedText> copy = list(field, values, maxSize);
-        for (int i = 0; i < copy.size(); i++) {
-            requireLocalized(field + "[" + i + "]", copy.get(i));
-        }
+    /** Bullet-like items: bounded, with unique ids (each item validates its own text). */
+    static List<TextItem> textItems(String field, List<TextItem> values, int maxSize) {
+        List<TextItem> copy = list(field, values, maxSize);
+        uniqueIds(field, copy, TextItem::id);
         return copy;
     }
 

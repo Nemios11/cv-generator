@@ -133,10 +133,19 @@ class CareerProfileTest {
 
         @Test
         void bulletsCannotBeBlank() {
-            assertThatThrownBy(() -> new Experience(UUID.randomUUID(), "Acme", LocalizedText.same("Dev"), null,
-                    Period.ongoing(YearMonth.of(2020, 1)), List.of(LocalizedText.EMPTY), null))
+            assertThatThrownBy(() -> new TextItem(UUID.randomUUID(), LocalizedText.EMPTY))
                     .isInstanceOfSatisfying(InvalidProfileException.class,
-                            e -> assertThat(e.field()).isEqualTo("bullets[0]"));
+                            e -> assertThat(e.field()).isEqualTo("text"));
+        }
+
+        @Test
+        void bulletIdsAreUniqueWithinTheList() {
+            UUID same = UUID.randomUUID();
+            assertThatThrownBy(() -> new Experience(UUID.randomUUID(), "Acme", LocalizedText.same("Dev"), null,
+                    Period.ongoing(YearMonth.of(2020, 1)),
+                    List.of(TextItem.of(same, "uno", "one"), TextItem.of(same, "due", "two")), null))
+                    .isInstanceOfSatisfying(InvalidProfileException.class,
+                            e -> assertThat(e.field()).isEqualTo("bullets[1].id"));
         }
 
         @Test

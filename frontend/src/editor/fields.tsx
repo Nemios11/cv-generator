@@ -1,7 +1,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
-import { emptyText, type ErrorCode, type Text } from "./draft";
+import { emptyItem, type ErrorCode, type Item, type Text } from "./draft";
 
 /*
  * Form controls of the profile editor. Every control has a visible label, and
@@ -195,8 +195,8 @@ export function LocalizedListField({
 }: {
   label: string;
   addLabel: string;
-  value: Text[];
-  onChange: (value: Text[]) => void;
+  value: Item[];
+  onChange: (value: Item[]) => void;
   max: number;
   multiline?: boolean;
 }) {
@@ -207,7 +207,7 @@ export function LocalizedListField({
       {value.length === 0 ? <p className="field-hint">{t("editor.emptyList")}</p> : null}
       <ol>
         {value.map((item, i) => (
-          <li key={i}>
+          <li key={item.id}>
             <div className="lang-pair">
               {(["it", "en"] as const).map((lang) => (
                 <div className="lang-input" key={lang}>
@@ -249,7 +249,7 @@ export function LocalizedListField({
         type="button"
         className="add-button"
         disabled={value.length >= max}
-        onClick={() => onChange([...value, emptyText()])}
+        onClick={() => onChange([...value, emptyItem()])}
       >
         <Plus size={14} aria-hidden="true" />
         {addLabel}
