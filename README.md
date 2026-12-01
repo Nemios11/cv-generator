@@ -149,6 +149,11 @@ Per le candidature conviene il **CV mirato** (*CV mirati* nell'area personale): 
 contenuti e ordine a partire dal profilo e si scarica in **PDF** o **DOCX** generati dal backend
 ([ADR 0008](docs/adr/0008-varianti-cv-ed-export.md)).
 
+Nell'editor, la **traduzione automatica** italiano ↔ inglese riempie i campi vuoti dell'altra lingua
+con un modello open source che gira nel nostro container `translator/`: i testi non escono
+dall'infrastruttura. La traduzione è una bozza da rivedere prima di salvare
+([ADR 0009](docs/adr/0009-traduzione-automatica.md)).
+
 ## Roadmap
 
 | # | Milestone |

@@ -73,6 +73,14 @@ export class ApiClient {
     await this.request("DELETE", "/api/profile");
   }
 
+  /** Machine translation of CV texts (same order and length); 503 when unavailable. */
+  async translate(from: "it" | "en", to: "it" | "en", texts: string[]): Promise<string[]> {
+    const res = await this.request("POST", "/api/translate", JSON.stringify({ from, to, texts }), {
+      "Content-Type": "application/json",
+    });
+    return ((await res.json()) as { texts: string[] }).texts;
+  }
+
   async listVariants(): Promise<VariantDto[]> {
     const res = await this.request("GET", "/api/variants");
     return (await res.json()) as VariantDto[];

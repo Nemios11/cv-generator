@@ -61,6 +61,17 @@ test('sign in with PKCE, create, edit, read and delete the own profile', async (
   // Edits keep the version check (ETag): a second save goes through too.
   await page.getByRole('button', { name: 'Edit profile' }).click();
   await page.getByLabel('Professional title (EN)').fill('Senior test engineer');
+  if (process.env.E2E_TRANSLATOR) {
+    // Machine translation fills the empty Italian fields, marked for review.
+    await page.getByRole('button', { name: 'English → Italian' }).click();
+    await expect(page.getByText(/texts? translated: review/)).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByLabel('Professional title (IT)')).not.toHaveValue('');
+    await expect(page.getByLabel('Role (IT)')).not.toHaveValue('');
+    await expect(page.getByText('IT machine-translated: please review.').first()).toBeVisible();
+    // Hand-written texts are never overwritten: nothing left to translate.
+    await page.getByRole('button', { name: 'English → Italian' }).click();
+    await expect(page.getByText('Nothing to translate')).toBeVisible();
+  }
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('All changes saved')).toBeVisible();
   await page.getByRole('button', { name: 'View CV' }).click();

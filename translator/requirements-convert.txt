@@ -1,0 +1,6 @@
+# Only for converting the OPUS-MT checkpoints to CTranslate2 (image stage
+# "convert"); none of these packages reaches the final image.
+# torch comes from the CPU-only index, installed separately in the Containerfile.
+ctranslate2==4.9.0
+sentencepiece==0.2.3
+transformers==4.57.6

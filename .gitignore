@@ -30,3 +30,6 @@ target/
 .env
 .env.*
 !.env.example
+
+# Python bytecode (translator/)
+__pycache__/

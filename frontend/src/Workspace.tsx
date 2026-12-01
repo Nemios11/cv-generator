@@ -200,6 +200,7 @@ export function Workspace() {
           busy={busy}
           notice={message}
           onSave={(profile) => save(profile, state.profile?.etag ?? null, t("editor.saved"))}
+          translate={(from, to, texts) => api.translate(from, to, texts)}
           onClose={() => setView("cv")}
         />
       ) : null}

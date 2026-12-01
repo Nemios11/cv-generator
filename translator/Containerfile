@@ -1,0 +1,42 @@
+# Image of the translation service (ADR 0009): Italian <-> English for CV
+# texts, on the internal network of an environment only.
+#
+# Three stages:
+#  1. convert: downloads the OPUS-MT checkpoints (Apache-2.0) at pinned
+#     revisions and converts them to CTranslate2 int8. torch and transformers
+#     exist only here.
+#  2. test:    unit tests of the service; a failure stops the build.
+#  3. runtime: Python, CTranslate2, SentencePiece, the models and server.py.
+
+# --- 1. Convert ---------------------------------------------------------------
+FROM docker.io/library/python:3.13-slim-bookworm AS convert
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+COPY requirements-convert.txt /tmp/
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install -r /tmp/requirements-convert.txt
+COPY convert.py /tmp/
+RUN python /tmp/convert.py
+
+# --- 2. Test ------------------------------------------------------------------
+FROM docker.io/library/python:3.13-slim-bookworm AS test
+WORKDIR /app
+COPY server.py test_server.py ./
+RUN python -m unittest -v && touch /tested
+
+# --- 3. Runtime ---------------------------------------------------------------
+FROM docker.io/library/python:3.13-slim-bookworm
+LABEL org.opencontainers.image.title="cv-generator-translator" \
+      org.opencontainers.image.source="https://github.com/Nemios11/cv-generator"
+COPY requirements.txt /tmp/
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --no-compile -r /tmp/requirements.txt
+COPY --from=convert /models /models
+# Depends on the test stage, so the tests run in every build.
+COPY --from=test /tested /tmp/tested
+COPY server.py /app/server.py
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 MODELS_DIR=/models PORT=8090 THREADS=2
+USER 10001:10001
+EXPOSE 8090
+# Health: GET /health (the compose files declare the healthcheck).
+ENTRYPOINT ["python", "/app/server.py"]

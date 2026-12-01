@@ -67,6 +67,7 @@ backend/
     │   └── ProfileMapper.java        ← DTO ↔ dominio, con percorso del campo negli errori
     ├── variant/                      ← /api/variants: CRUD, store JDBC, download PDF/DOCX
     ├── export/                       ← CV ATS: XHTML → PDF (openhtmltopdf), DOCX (Apache POI)
+    ├── translation/                  ← POST /api/translate → servizio translator/ (ADR 0009)
     ├── web/                          ← errori RFC 9457, ETag, configurazione OpenAPI
     └── resources/
         ├── application.yml           ← configurazione (porta, database, issuer Keycloak, ...)
@@ -110,6 +111,7 @@ Il dominio non conosce né HTTP né il database.
 | `POST /api/variants` | Crea un CV mirato (201, al massimo 50) |
 | `GET / PUT / DELETE /api/variants/{id}` | Legge, sostituisce (`If-Match`, 412) o elimina un CV mirato |
 | `GET /api/variants/{id}/cv.pdf` · `cv.docx` | Il CV mirato come file, costruito dal profilo attuale |
+| `POST /api/translate` | Traduzione automatica IT ↔ EN di testi del CV (503 se il servizio non c'è) |
 
 La documentazione interattiva è su http://localhost:8080/swagger-ui.html: il pulsante *Authorize*
 fa il login su Keycloak. La descrizione OpenAPI è su `/v3/api-docs`.
@@ -261,6 +263,9 @@ npm run dev                             # http://localhost:5173
 - http://localhost:5173/demo mostra il CV con i dati di esempio, senza login.
 - http://localhost:5173/demo/editor apre l'editor su un profilo fittizio; le modifiche restano nella scheda.
 - http://localhost:5173/demo/variants mostra i CV mirati sullo stesso profilo fittizio (senza PDF/DOCX).
+- Traduzione automatica nell'editor (facoltativa): `docker compose --profile translator up -d` avvia
+  anche il servizio `translator/` su `127.0.0.1:8090`. La prima volta l'immagine scarica e converte
+  i modelli e ci vogliono alcuni minuti ([ADR 0009](adr/0009-traduzione-automatica.md)).
 
 Prima va avviato lo stack (Postgres), poi il backend. Il frontend si può avviare in qualsiasi momento.
 

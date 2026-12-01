@@ -1,6 +1,6 @@
 # ADR 0008 — Varianti del CV ed export PDF/DOCX
 
-- **Stato:** accettata (varianti ed export); la traduzione automatica è in corso
+- **Stato:** accettata (la traduzione automatica, arrivata nella stessa milestone, è nell'ADR 0009)
 - **Data:** 2026-12-01
 
 ## Contesto

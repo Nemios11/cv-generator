@@ -207,6 +207,43 @@
     margin: 0;
 }
 
+.translate-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    margin: 0 0 8px;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.translate-bar button {
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    padding: 6px 14px;
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.translate-bar button:hover:not(:disabled) {
+    border-color: var(--accent);
+}
+
+/* A machine-translated text, until the user edits it. */
+.lang-input.is-auto input,
+.lang-input.is-auto textarea {
+    border-color: var(--accent);
+    border-style: dashed;
+}
+
+.field-auto {
+    font-size: 13px;
+    color: #e3b3ff;
+}
+
 .field-error {
     font-size: 13px;
     color: #ffb3c3;
