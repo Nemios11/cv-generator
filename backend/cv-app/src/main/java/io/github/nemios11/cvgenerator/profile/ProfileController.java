@@ -1,7 +1,7 @@
 package io.github.nemios11.cvgenerator.profile;
 
 import io.github.nemios11.cvgenerator.domain.UserId;
-import io.github.nemios11.cvgenerator.profile.ProfileService.ProfileVersionConflictException;
+import io.github.nemios11.cvgenerator.web.ETags;
 import io.github.nemios11.cvgenerator.profile.ProfileStore.StoredProfile;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -53,10 +53,10 @@ public class ProfileController {
             @Parameter(description = "ETag returned by a previous read or write")
             @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
         UserId caller = caller(jwt);
-        var result = service.save(caller, ProfileMapper.toDomain(caller, body), parseVersion(ifMatch));
+        var result = service.save(caller, ProfileMapper.toDomain(caller, body), ETags.parse(ifMatch));
         if (result.created()) {
             return ResponseEntity.created(LOCATION)
-                    .eTag(etag(result.stored().version()))
+                    .eTag(ETags.of(result.stored().version()))
                     .body(ProfileMapper.toDto(result.stored().profile()));
         }
         return ok(result.stored());
@@ -74,27 +74,6 @@ public class ProfileController {
     }
 
     private static ResponseEntity<ProfileDto> ok(StoredProfile stored) {
-        return ResponseEntity.ok().eTag(etag(stored.version())).body(ProfileMapper.toDto(stored.profile()));
-    }
-
-    private static String etag(long version) {
-        return "\"" + version + "\"";
-    }
-
-    /** Accepts {@code "3"} or {@code W/"3"}; anything else cannot match a current version. */
-    static Long parseVersion(String ifMatch) {
-        if (ifMatch == null || ifMatch.isBlank()) {
-            return null;
-        }
-        String value = ifMatch.strip();
-        if (value.startsWith("W/")) {
-            value = value.substring(2);
-        }
-        value = value.replace("\"", "");
-        try {
-            return Long.parseLong(value);
-        } catch (NumberFormatException e) {
-            throw new ProfileVersionConflictException();
-        }
+        return ResponseEntity.ok().eTag(ETags.of(stored.version())).body(ProfileMapper.toDto(stored.profile()));
     }
 }

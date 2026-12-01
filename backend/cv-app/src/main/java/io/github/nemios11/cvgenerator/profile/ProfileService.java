@@ -3,7 +3,9 @@ package io.github.nemios11.cvgenerator.profile;
 import io.github.nemios11.cvgenerator.domain.UserId;
 import io.github.nemios11.cvgenerator.domain.profile.CareerProfile;
 import io.github.nemios11.cvgenerator.profile.ProfileStore.StoredProfile;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Use cases on the caller's own career profile. The caller identity always comes
@@ -14,9 +16,11 @@ import org.springframework.stereotype.Service;
 public class ProfileService {
 
     private final ProfileStore store;
+    private final ApplicationEventPublisher events;
 
-    public ProfileService(ProfileStore store) {
+    public ProfileService(ProfileStore store, ApplicationEventPublisher events) {
         this.store = store;
+        this.events = events;
     }
 
     public StoredProfile get(UserId caller) {
@@ -51,12 +55,21 @@ public class ProfileService {
                 .orElseThrow(ProfileVersionConflictException::new);
     }
 
-    /** Erases the caller's profile (GDPR art. 17). */
+    /**
+     * Erases the caller's profile (GDPR art. 17). Listeners of
+     * {@link ProfileDeleted} erase derived data (the CV variants) in the same
+     * transaction.
+     */
+    @Transactional
     public void delete(UserId caller) {
         if (!store.delete(caller)) {
             throw new ProfileNotFoundException();
         }
+        events.publishEvent(new ProfileDeleted(caller));
     }
+
+    /** Published after a profile is deleted, inside the deleting transaction. */
+    public record ProfileDeleted(UserId owner) {}
 
     public record SaveResult(StoredProfile stored, boolean created) {}
 

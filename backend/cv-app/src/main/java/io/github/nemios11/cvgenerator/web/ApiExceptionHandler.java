@@ -1,8 +1,11 @@
 package io.github.nemios11.cvgenerator.web;
 
 import io.github.nemios11.cvgenerator.domain.profile.InvalidProfileException;
+import io.github.nemios11.cvgenerator.domain.variant.InvalidVariantException;
 import io.github.nemios11.cvgenerator.profile.ProfileService.ProfileNotFoundException;
 import io.github.nemios11.cvgenerator.profile.ProfileService.ProfileVersionConflictException;
+import io.github.nemios11.cvgenerator.variant.VariantService.VariantNotFoundException;
+import io.github.nemios11.cvgenerator.variant.VariantService.VariantVersionConflictException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -34,6 +37,29 @@ public class ApiExceptionHandler {
     ProblemDetail conflict(ProfileVersionConflictException e) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.PRECONDITION_FAILED,
                 "The profile was changed by another request. Reload it and try again.");
+        problem.setTitle("Version conflict");
+        return problem;
+    }
+
+    @ExceptionHandler(InvalidVariantException.class)
+    ProblemDetail invalidVariant(InvalidVariantException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.reason());
+        problem.setTitle("Invalid variant");
+        problem.setProperty("field", e.field());
+        return problem;
+    }
+
+    @ExceptionHandler(VariantNotFoundException.class)
+    ProblemDetail variantNotFound(VariantNotFoundException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "No such variant.");
+        problem.setTitle("Variant not found");
+        return problem;
+    }
+
+    @ExceptionHandler(VariantVersionConflictException.class)
+    ProblemDetail variantConflict(VariantVersionConflictException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.PRECONDITION_FAILED,
+                "The variant was changed by another request. Reload it and try again.");
         problem.setTitle("Version conflict");
         return problem;
     }
