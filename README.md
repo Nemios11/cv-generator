@@ -86,6 +86,46 @@ bash sandbox/agent.sh -- claude                # Claude Code nella sandbox
 ```
 Configurazione della GitHub App e del workflow di CI in [sandbox/README.md](sandbox/README.md).
 
+### Come si incastrano sandbox e deploy (riassunto)
+
+`cv-sandbox-agent` è il container in cui lavora l'agente, per qualsiasi compito: modificare codice e
+aprire PR, oppure rilasciare. Rilascia solo se `agent.sh --deploy <env>` gli dà il token di quell'ambiente
+(`dev`, `staging` o `prod`; `main` è un branch, non un ambiente). Sta solo nella rete `cv-sandbox-internal`
+e verso Internet può uscire solo dal `cv-sandbox-proxy`, che sta a cavallo delle due reti. Il proxy riceve le
+richieste sulla porta 8888 (`CONNECT host:443`) e apre tunnel cifrati solo verso 5 siti consentiti, sulla
+porta 443: vede *dove* va l'agente, non *cosa* manda. "Solo 443" è una regola di sicurezza in più: niente
+SSH, database remoti o altre porte, nemmeno verso un host consentito.
+
+`cv-deploy-dev`, `cv-deploy-staging` e `cv-deploy-prod` sono i tre server MCP, uno per ambiente, con i tre
+strumenti `release`, `status` e `rollback`. L'agente li chiama sulla rete interna
+(`http://deploy-<env>:8080/mcp`); dal PC si possono chiamare sulle porte 9280, 9380 e 9480 (`127.0.0.1`,
+con `deploy/mcp/src/client.ts`). Non hanno IA, quindi solo loro hanno il socket del motore dei container
+(Podman rootless nella VM, Docker in CI), con i permessi dell'utente. Il socket non è diviso per ambiente:
+a tenere ogni server nel suo ambiente è il codice del server, che lo fissa all'avvio. `cv-deploy-prod` è
+anche sulla rete `cv-sandbox-egress`, e così può leggere su GitHub il ticket di modifica (`gate.ts`).
+
+`cv-dev`, `cv-staging` e `cv-prod` sono tre progetti Compose, ciascuno con i suoi 5 container (`web`, `api`,
+`keycloak`, `postgres`, `synthetic`) sulla propria rete `cv-<env>_default`; il `web` risponde sulle porte
+8280, 8380 e 8480.
+
+| Pezzo | Cosa fa |
+|---|---|
+| `.mcp.json` | dice a Claude Code dove sono i tre server e con quale token presentarsi (`DEPLOY_<ENV>_TOKEN`) |
+| `agent.sh --deploy <env>` | decide quali token riceve l'agente; senza token il server risponde 401 |
+| `managed-settings.json` | regole non modificabili dall'agente: approva i tre server, dichiara l'hook, ammette solo hook gestiti |
+| `hook.ts` | decide sulle sole chiamate `release`: dev *allow*; staging *allow* se il job l'ha avviato la pipeline per un push su `main`, altrimenti *ask*; prod *allow* solo con un ticket valido, altrimenti *deny* |
+| `--allowedTools` + `dontAsk` | cosa l'agente fa senza chiedere; in prod `release` non c'è, quindi passa solo con l'*allow* dell'hook |
+| server `deploy-prod` | ricontrolla il ticket prima di eseguire |
+
+Il ticket di modifica è una issue GitHub e `gate.ts` lo accetta solo se: è una issue aperta (non una PR);
+il titolo nomina una sola versione, quella da rilasciare; ha l'etichetta `release-approved`; l'ultima volta
+l'ha messa un release manager; il titolo non è cambiato dopo l'approvazione. Il server aggiunge una regola:
+il ticket non deve essere già stato usato per un rilascio riuscito.
+
+In sintesi: l'hook decide dentro Claude Code prima che la chiamata parta, i server eseguono, e quello di prod
+fa un secondo controllo. Dettagli in [ADR 0007](docs/adr/0007-rilasci-e-ambienti.md) e
+[deploy/mcp/README.md](deploy/mcp/README.md).
+
 ## Export PDF del prototipo
 
 ```bash
