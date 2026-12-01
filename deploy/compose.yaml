@@ -91,6 +91,9 @@ services:
       # tool (5xx rate per endpoint).
       MANAGEMENT_SERVER_PORT: "8081"
       MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,prometheus
+      # Machine translation (ADR 0009). Without the translator service (versions
+      # from before it), /api/translate answers 503.
+      TRANSLATOR_URL: http://translator:8090
     read_only: true
     tmpfs:
       - /tmp
@@ -117,6 +120,25 @@ services:
       retries: 30
       start_period: 20s
     mem_limit: 512m
+    restart: unless-stopped
+
+  # Machine translation IT <-> EN (translator/, ADR 0009). Versioned on its own
+  # (TRANSLATOR_VERSION, tree hash of translator/) and started by deploy/stack.sh
+  # only for the releases that need it (profile "translator"). Internal network
+  # only: the API calls it, nothing else; texts are neither stored nor logged.
+  translator:
+    profiles: [translator]
+    image: localhost/cv-generator-translator:${TRANSLATOR_VERSION:-none}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+    mem_limit: 768m
     restart: unless-stopped
 
   web:

@@ -8,6 +8,13 @@ environments=(dev staging prod)
 # Images of a release, all tagged with the same version.
 release_components=(api web db idp)
 
+# The translator (translator/, ADR 0009) is versioned on its own: its tag is the
+# git tree hash of translator/ (12 characters), so the image (~530 MB, ~1 GB to
+# build) is rebuilt only when that directory changes. The API image of a release
+# carries the translator version it needs in this label; versions built before
+# the translator existed have no label and run without it (rollbacks included).
+translator_label="io.github.nemios11.cv-generator.translator"
+
 die() { echo "deploy: $*" >&2; exit 1; }
 log() { echo "deploy: $*" >&2; }
 
@@ -44,6 +51,15 @@ fi
 image_name() { printf 'localhost/cv-generator-%s:%s\n' "$1" "$2"; }
 
 image_exists() { "$engine" image inspect "$1" >/dev/null 2>&1; }
+
+# Translator version needed by a release (empty if none), read from the label of
+# its API image: no git checkout needed (the deploy MCP server has none).
+translator_of() {
+  local value
+  value="$("$engine" image inspect --format "{{index .Config.Labels \"$translator_label\"}}" \
+    "$(image_name api "$1")" 2>/dev/null || true)"
+  [[ "$value" =~ ^[0-9a-f]{12}$ ]] && printf '%s\n' "$value" || true
+}
 
 require_env() {
   local e
