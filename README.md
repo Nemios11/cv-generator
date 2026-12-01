@@ -126,7 +126,19 @@ In sintesi: l'hook decide dentro Claude Code prima che la chiamata parta, i serv
 fa un secondo controllo. Dettagli in [ADR 0007](docs/adr/0007-rilasci-e-ambienti.md) e
 [deploy/mcp/README.md](deploy/mcp/README.md).
 
-## Export PDF del prototipo
+## Export PDF
+
+Dalla vista del CV, il pulsante PDF stampa il template visualizzato; nella finestra di stampa
+si sceglie **Salva come PDF**.
+- **ATS:** nero su bianco, A4 con margini, una colonna, link scritti per esteso. Il testo del PDF
+  segue l'ordine di lettura (niente elementi posizionati né spaziature tra lettere), così i
+  sistemi di selezione lo leggono correttamente.
+- **Portfolio:** tema scuro con sfondo; pensato per le persone, non per i parser.
+
+Per stampare senza margini e intestazioni del browser, nelle opzioni di stampa disattivare
+*Intestazioni e piè di pagina*.
+
+Export del prototipo da riga di comando:
 
 ```bash
 cd frontend && npm run build && npm run preview   # in un terminale

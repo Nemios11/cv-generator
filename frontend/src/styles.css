@@ -875,3 +875,172 @@ footer {
         text-decoration: none;
     }
 }
+
+/*
+ * ATS template: text only. No numbering, photo or decorative labels, so that
+ * applicant tracking systems read headings and contacts as plain text.
+ */
+.ats .eyebrow,
+.ats .section-head > span:first-child,
+.ats .project-index,
+.ats .footer-bar {
+    display: none;
+}
+
+/*
+ * ATS PDF: black on white A4 with real page margins (named page), one column.
+ * These rules come after the Portfolio print rules above and override them.
+ */
+@page ats {
+    size: A4;
+    margin: 14mm 16mm 16mm;
+}
+
+@media print {
+    html:has(body[data-template="ats"]),
+    body[data-template="ats"] {
+        background: #fff !important;
+        color: #1a202c !important;
+    }
+
+    body[data-template="ats"]::before {
+        content: none;
+    }
+
+    /*
+     * Text-layer order and spelling matter to ATS parsers: Chrome writes
+     * positioned elements after the others, and letter spacing splits words
+     * ("E X P E R I E N C E"). Neither is used in the ATS PDF.
+     */
+    .ats .hero,
+    .ats .hero-copy,
+    .ats .entry li {
+        position: static !important;
+        z-index: auto !important;
+    }
+
+    .ats.page,
+    .ats.page * {
+        letter-spacing: 0 !important;
+    }
+
+    .ats .entry h4,
+    .ats .project h4 {
+        margin: 0 0 1mm;
+        font-size: 12pt;
+    }
+
+    .ats.page {
+        page: ats;
+        padding: 0 !important;
+        color: #1a202c;
+        font-size: 10pt;
+    }
+
+    .ats .hero {
+        display: block !important;
+        margin: 0 0 2mm !important;
+        padding: 0 !important;
+    }
+
+    .ats .hero h1 {
+        font-size: 20pt;
+        color: #1a202c !important;
+    }
+
+    .ats .hero h2 {
+        margin-top: 1mm;
+        font-size: 12pt;
+        color: #4a5568 !important;
+    }
+
+    .ats .summary,
+    .ats .entry li,
+    .ats .project p,
+    .ats .section-head h3,
+    .ats .entry h4,
+    .ats .project h4,
+    .ats .study h4,
+    .ats .entry h4 span,
+    .ats .skill h4 {
+        color: #1a202c !important;
+    }
+
+    .ats .muted,
+    .ats .study time,
+    .ats footer,
+    .ats .privacy {
+        color: #4a5568 !important;
+    }
+
+    .ats .contact a {
+        color: #1a202c;
+    }
+
+    .ats .contact svg {
+        display: none;
+    }
+
+    .ats .rule {
+        background: #cbd5e0 !important;
+    }
+
+    .ats section {
+        padding: 4mm 0 1mm;
+    }
+
+    .ats.page .work .entry {
+        padding: 3mm 0 1mm;
+        border-top: 1px solid #e2e8f0;
+    }
+
+    .ats .entry ul {
+        list-style: disc !important;
+        padding-left: 5mm !important;
+    }
+
+    .ats .entry li {
+        padding-left: 0 !important;
+    }
+
+    .ats .entry li::before {
+        content: none !important;
+    }
+
+    .ats .project {
+        background: transparent !important;
+        border: 0 !important;
+        border-bottom: 1px solid #e2e8f0 !important;
+        border-radius: 0;
+        padding: 3mm 0 !important;
+    }
+
+    .ats .skill,
+    .ats .study,
+    .ats .section-head {
+        border-color: #e2e8f0;
+    }
+
+    .ats .skill,
+    .ats .study {
+        padding: 2.5mm 0;
+    }
+
+    .ats .tags span,
+    .ats .skill-items span {
+        color: #1a202c !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+    }
+
+    .ats .tags span:not(:last-child)::after,
+    .ats .skill-items span:not(:last-child)::after {
+        content: " · " !important;
+    }
+
+    .ats footer {
+        margin-top: 6mm;
+        border-color: #e2e8f0;
+    }
+}
