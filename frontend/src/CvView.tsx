@@ -52,7 +52,16 @@ function paragraphs(text: string): string[] {
     .filter(Boolean);
 }
 
-/** Renders a CV (portfolio or ATS presentation) from view data. */
+/** "https://www.example.com/me/" → "www.example.com/me": the readable form of a link. */
+export function displayUrl(url: string): string {
+  return url.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+}
+
+/**
+ * Renders a CV (portfolio or ATS presentation) from view data. The PDF button
+ * prints the presentation on screen: dark Portfolio, or the plain ATS layout
+ * (black on white, one column, links written out) that parsers read reliably.
+ */
 export function CvView({ data }: { data: CvData }) {
   const { profile, experience, projects, skillGroups, education } = data;
   const certifications = data.certifications ?? [];
@@ -60,7 +69,6 @@ export function CvView({ data }: { data: CvData }) {
   const { t, i18n } = useTranslation();
   const [template, setTemplate] = useState<"portfolio" | "ats">("portfolio");
   const [activeJob, setActiveJob] = useState(0);
-  const [printQueued, setPrintQueued] = useState(false);
   const lang: Lang = i18n.language.startsWith("it") ? "it" : "en";
   /** Text in the current language, falling back to the other one when missing. */
   const tx = (text: Localized): string => text[lang] || text[lang === "it" ? "en" : "it"];
@@ -74,14 +82,9 @@ export function CvView({ data }: { data: CvData }) {
     document.title = `${profile.name} — ${tx(profile.title)}`;
   }, [lang, profile]);
 
-  useEffect(() => {
-    if (!printQueued || template !== "portfolio") return;
-    const id = window.setTimeout(() => {
-      window.print();
-      setPrintQueued(false);
-    }, 40);
-    return () => window.clearTimeout(id);
-  }, [printQueued, template]);
+  const ats = template === "ats";
+  /** Link text: a label in the Portfolio, the address itself in the ATS CV. */
+  const linkText = (url: string, label: string) => (ats ? displayUrl(url) : label);
 
   return (
     <main className={`page ${template}`}>
@@ -110,13 +113,10 @@ export function CvView({ data }: { data: CvData }) {
           <button
             type="button"
             className="primary"
-            onClick={() => {
-              if (template !== "portfolio") setTemplate("portfolio");
-              setPrintQueued(true);
-            }}
+            onClick={() => window.print()}
           >
             <Printer size={15} aria-hidden="true" />
-            {t("download")}
+            {ats ? t("downloadAts") : t("download")}
           </button>
         </div>
       </nav>
@@ -147,24 +147,24 @@ export function CvView({ data }: { data: CvData }) {
             {profile.linkedin ? (
               <a href={profile.linkedin}>
                 <Linkedin size={15} />
-                LinkedIn
+                {linkText(profile.linkedin, "LinkedIn")}
               </a>
             ) : null}
             {profile.github ? (
               <a href={profile.github}>
                 <Github size={15} />
-                GitHub
+                {linkText(profile.github, "GitHub")}
               </a>
             ) : null}
             {profile.website ? (
               <a href={profile.website}>
                 <Globe size={15} aria-hidden="true" />
-                Portfolio
+                {linkText(profile.website, "Portfolio")}
               </a>
             ) : null}
           </div>
         </div>
-        {profile.photo ? (
+        {profile.photo && !ats ? (
           <img
             className="portrait"
             src={profile.photo}
