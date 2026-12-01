@@ -1,5 +1,6 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
+import { editorEn, editorIt } from "./editor";
 
 const resources = {
   it: {
@@ -48,9 +49,11 @@ const resources = {
       unexpectedError: "Si è verificato un errore imprevisto.",
       noProfileTitle: "Non hai ancora un profilo",
       noProfileIntro:
-        "Crea un profilo partendo dal tuo nome oppure importa un file JSON. L'editor completo arriva nella prossima versione.",
+        "Crea un profilo partendo dal tuo nome e completalo nell'editor, oppure importa un file JSON.",
       fullNameLabel: "Nome e cognome",
       createProfile: "Crea profilo",
+      demoEditorNote: "Demo: i dati sono fittizi e restano solo in questa scheda.",
+      editor: editorIt,
     },
   },
   en: {
@@ -98,9 +101,11 @@ const resources = {
       unexpectedError: "An unexpected error occurred.",
       noProfileTitle: "You don't have a profile yet",
       noProfileIntro:
-        "Create a profile from your name or import a JSON file. The full editor comes in the next version.",
+        "Create a profile from your name and complete it in the editor, or import a JSON file.",
       fullNameLabel: "Full name",
       createProfile: "Create profile",
+      demoEditorNote: "Demo: the data is fictional and stays in this tab only.",
+      editor: editorEn,
     },
   },
 } as const;
