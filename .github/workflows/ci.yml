@@ -95,7 +95,10 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Build the images of this commit
         id: build
-        run: echo "version=$(bash deploy/build.sh)" >> "$GITHUB_OUTPUT"
+        run: |
+          # Assigned first: inside "echo ... $(...)" a failed build would go unnoticed.
+          version="$(bash deploy/build.sh)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Deploy to an ephemeral staging on the runner
         run: bash deploy/stack.sh staging release "${{ steps.build.outputs.version }}"
       - name: Smoke test

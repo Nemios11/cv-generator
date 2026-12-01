@@ -56,7 +56,9 @@ jobs:
       - name: Build the images of the new version and of the one it replaces
         id: build
         run: |
-          echo "version=$(bash deploy/build.sh HEAD)" >> "$GITHUB_OUTPUT"
+          # Assigned first: inside "echo ... $(...)" a failed build would go unnoticed.
+          version="$(bash deploy/build.sh HEAD)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           # Staging is created from scratch on this runner: the version that
           # was on main before the push is released first, so that a rollback
           # has somewhere to go back to, as in a long-lived staging.

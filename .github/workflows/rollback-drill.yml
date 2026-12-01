@@ -36,7 +36,10 @@ jobs:
           persist-credentials: false
       - name: Build the images of this commit
         id: build
-        run: echo "version=$(bash deploy/build.sh)" >> "$GITHUB_OUTPUT"
+        run: |
+          # Assigned first: inside "echo ... $(...)" a failed build would go unnoticed.
+          version="$(bash deploy/build.sh)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Rollback drill on staging
         run: bash deploy/drill.sh staging "${{ steps.build.outputs.version }}"
       - name: History of the drill
