@@ -145,7 +145,9 @@ cd frontend && npm run build && npm run preview   # in un terminale
 cd frontend && npm run pdf                        # in un altro: dist/developer-cv.pdf
 ```
 
-Da M3 l'export (PDF/DOCX) passa al backend, con varianti per lingua e template.
+Per le candidature conviene il **CV mirato** (*CV mirati* nell'area personale): sceglie lingua,
+contenuti e ordine a partire dal profilo e si scarica in **PDF** o **DOCX** generati dal backend
+([ADR 0008](docs/adr/0008-varianti-cv-ed-export.md)).
 
 ## Roadmap
 
