@@ -11,6 +11,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import java.io.ByteArrayInputStream;
+import java.util.List;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import org.apache.poi.xwpf.usermodel.XWPFParagraph;
 import io.github.nemios11.cvgenerator.profile.ProfileFixtures;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +29,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -127,5 +135,55 @@ class VariantIntegrationTest {
         mvc.perform(delete("/api/profile").with(gina)).andExpect(status().isNoContent());
         assertThat(jdbc.sql("SELECT count(*) FROM cv_variant WHERE owner_id = 'gina'")
                 .query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void exportsPdfAndDocxFromTheCurrentProfile() throws Exception {
+        RequestPostProcessor hal = jwt().jwt(t -> t.subject("hal"));
+        String profile = mvc.perform(put("/api/profile").with(hal).contentType(MediaType.APPLICATION_JSON)
+                        .content(ProfileFixtures.VALID))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String bullet = JsonPath.read(profile, "$.experiences[0].bullets[0].id");
+
+        String english = create(hal, "{\"name\": \"Backend\", \"language\": \"en\"}");
+        MvcResult pdf = mvc.perform(get("/api/variants/" + english + "/cv.pdf").with(hal))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "application/pdf"))
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(header().string("Content-Disposition",
+                        org.hamcrest.Matchers.containsString("CV Alex Example - Backend.pdf")))
+                .andReturn();
+        String text;
+        try (PDDocument doc = Loader.loadPDF(pdf.getResponse().getContentAsByteArray())) {
+            text = new PDFTextStripper().getText(doc);
+        }
+        // Reading order: name, headline, then the sections.
+        assertThat(text.indexOf("Alex Example")).isLessThan(text.indexOf("Developer"));
+        assertThat(text.indexOf("Developer")).isLessThan(text.indexOf("EXPERIENCE"));
+        assertThat(text).contains("I design microservices", "example.com", "Java · Spring Boot", "English — C1");
+
+        // Italian variant hiding the bullet: Italian texts and labels, bullet gone.
+        String italian = create(hal, "{\"name\": \"Backend IT\", \"language\": \"it\", \"hidden\": [\""
+                + bullet + "\"]}");
+        byte[] docx = mvc.perform(get("/api/variants/" + italian + "/cv.docx").with(hal))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", VariantController.DOCX.toString()))
+                .andReturn().getResponse().getContentAsByteArray();
+        try (XWPFDocument doc = new XWPFDocument(new ByteArrayInputStream(docx))) {
+            List<String> paragraphs = doc.getParagraphs().stream().map(XWPFParagraph::getText).toList();
+            assertThat(paragraphs.getFirst()).isEqualTo("Alex Example");
+            assertThat(paragraphs).contains("Sviluppatore", "ESPERIENZE", "Inglese — C1");
+            assertThat(String.join("\n", paragraphs)).doesNotContain("Progetto microservizi");
+        }
+    }
+
+    @Test
+    void exportWithoutAProfileIs404() throws Exception {
+        RequestPostProcessor ivy = jwt().jwt(t -> t.subject("ivy"));
+        String id = create(ivy, BACKEND);
+        mvc.perform(get("/api/variants/" + id + "/cv.pdf").with(ivy))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.title").value("Profile not found"));
     }
 }

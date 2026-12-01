@@ -1,15 +1,22 @@
 package io.github.nemios11.cvgenerator.variant;
 
 import io.github.nemios11.cvgenerator.domain.UserId;
+import io.github.nemios11.cvgenerator.export.DocxExporter;
+import io.github.nemios11.cvgenerator.export.PdfExporter;
+import io.github.nemios11.cvgenerator.variant.VariantService.Resolved;
 import io.github.nemios11.cvgenerator.variant.VariantStore.StoredVariant;
 import io.github.nemios11.cvgenerator.web.ETags;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -29,10 +36,17 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Variants", description = "Targeted CVs derived from the profile")
 public class VariantController {
 
-    private final VariantService service;
+    static final MediaType DOCX =
+            MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
 
-    public VariantController(VariantService service) {
+    private final VariantService service;
+    private final PdfExporter pdf;
+    private final DocxExporter docx;
+
+    public VariantController(VariantService service, PdfExporter pdf, DocxExporter docx) {
         this.service = service;
+        this.pdf = pdf;
+        this.docx = docx;
     }
 
     @GetMapping
@@ -73,6 +87,40 @@ public class VariantController {
     public ResponseEntity<Void> delete(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         service.delete(caller(jwt), id);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{id}/cv.pdf")
+    @Operation(summary = "Download the CV as PDF", description = "Built from the current profile. 404 without a profile.")
+    public ResponseEntity<byte[]> pdf(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        Resolved r = service.resolve(caller(jwt), id);
+        return download(pdf.export(r.cv()), MediaType.APPLICATION_PDF, fileName(r, "pdf"));
+    }
+
+    @GetMapping("/{id}/cv.docx")
+    @Operation(summary = "Download the CV as DOCX", description = "Built from the current profile. 404 without a profile.")
+    public ResponseEntity<byte[]> docx(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        Resolved r = service.resolve(caller(jwt), id);
+        return download(docx.export(r.cv()), DOCX, fileName(r, "docx"));
+    }
+
+    /** "CV Alex Example - Backend Java.pdf", without characters that are unsafe in file names. */
+    static String fileName(Resolved r, String extension) {
+        String base = "CV " + r.cv().header().fullName() + " - " + r.variant().name();
+        String safe = base.replaceAll("[\\p{Cntrl}\\\\/:*?\"<>|]", "_").replaceAll("\\s+", " ").strip();
+        if (safe.length() > 150) {
+            safe = safe.substring(0, 150).strip();
+        }
+        return safe + "." + extension;
+    }
+
+    private static ResponseEntity<byte[]> download(byte[] body, MediaType type, String fileName) {
+        return ResponseEntity.ok()
+                .contentType(type)
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(fileName, StandardCharsets.UTF_8).build().toString())
+                // Personal data: never kept by browsers or proxies.
+                .cacheControl(CacheControl.noStore())
+                .body(body);
     }
 
     static UserId caller(Jwt jwt) {
