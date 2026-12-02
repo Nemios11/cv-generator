@@ -10,11 +10,23 @@
 
 # --- 1. Convert ---------------------------------------------------------------
 FROM docker.io/library/python:3.13-slim-bookworm AS convert
+# Downloads are retried (pip's own retries, then up to 3 attempts), so a
+# package index that fails for a moment does not fail a release.
 RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+    for attempt in 1 2 3; do \
+      pip install --retries 10 --timeout 60 torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu && break; \
+      [ "$attempt" = 3 ] && exit 1; \
+      echo "pip install torch failed (attempt $attempt of 3), retrying in $((attempt * 20)) s" >&2; \
+      sleep $((attempt * 20)); \
+    done
 COPY requirements-convert.txt /tmp/
 RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install -r /tmp/requirements-convert.txt
+    for attempt in 1 2 3; do \
+      pip install --retries 10 --timeout 60 -r /tmp/requirements-convert.txt && break; \
+      [ "$attempt" = 3 ] && exit 1; \
+      echo "pip install failed (attempt $attempt of 3), retrying in $((attempt * 20)) s" >&2; \
+      sleep $((attempt * 20)); \
+    done
 COPY convert.py /tmp/
 RUN python /tmp/convert.py
 
@@ -30,7 +42,12 @@ LABEL org.opencontainers.image.title="cv-generator-translator" \
       org.opencontainers.image.source="https://github.com/Nemios11/cv-generator"
 COPY requirements.txt /tmp/
 RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install --no-compile -r /tmp/requirements.txt
+    for attempt in 1 2 3; do \
+      pip install --retries 10 --timeout 60 --no-compile -r /tmp/requirements.txt && break; \
+      [ "$attempt" = 3 ] && exit 1; \
+      echo "pip install failed (attempt $attempt of 3), retrying in $((attempt * 20)) s" >&2; \
+      sleep $((attempt * 20)); \
+    done
 COPY --from=convert /models /models
 # Depends on the test stage, so the tests run in every build.
 COPY --from=test /tested /tmp/tested
