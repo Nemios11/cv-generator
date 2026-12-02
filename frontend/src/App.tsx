@@ -8,6 +8,7 @@ import { CvView } from "./CvView";
 import { sampleCv } from "./data/sample";
 import { sampleProfile } from "./data/sampleProfile";
 import { ProfileEditor } from "./editor/ProfileEditor";
+import { ImportPage } from "./import/ImportPage";
 import { demoVariantBackend } from "./data/demoVariants";
 import { VariantsPage } from "./variants/VariantsPage";
 import { LanguageToggle } from "./LanguageToggle";
@@ -17,12 +18,16 @@ import { Workspace } from "./Workspace";
  * Routes:
  *  - /demo         the CV rendered from fictional sample data, no login required;
  *  - /demo/editor  the profile editor on fictional data, kept only in memory;
+ *  - /demo/import  the LinkedIn import into the same fictional profile, in memory;
  *  - /demo/variants targeted CVs on the same fictional profile, in memory;
  *  - /             sign-in, then the user's own profile.
  */
 export default function App() {
   if (window.location.pathname.startsWith("/demo/editor")) {
     return <DemoEditor />;
+  }
+  if (window.location.pathname.startsWith("/demo/import")) {
+    return <DemoEditor start="linkedin" />;
   }
   if (window.location.pathname.startsWith("/demo/variants")) {
     return <DemoVariants />;
@@ -83,10 +88,11 @@ function Landing({ error }: { error?: string }) {
 }
 
 /** The editor without an account: saving only updates the CV shown in this tab. */
-function DemoEditor() {
+function DemoEditor({ start = "edit" }: { start?: "edit" | "linkedin" }) {
   const { t } = useTranslation();
   const [profile, setProfile] = useState<ProfileDto>(sampleProfile);
-  const [editing, setEditing] = useState(true);
+  const [mode, setMode] = useState<"edit" | "cv" | "linkedin">(start);
+  const [imported, setImported] = useState<ProfileDto | null>(null);
   const [notice, setNotice] = useState<{ kind: "info"; text: string } | null>(null);
 
   return (
@@ -94,28 +100,48 @@ function DemoEditor() {
       <div className="app-bar">
         <span>{t("demoEditorNote")}</span>
         <div className="app-actions">
-          {!editing ? (
-            <button type="button" onClick={() => setEditing(true)}>
-              {t("editor.edit")}
-            </button>
+          {mode === "cv" ? (
+            <>
+              <button type="button" onClick={() => setMode("edit")}>
+                {t("editor.edit")}
+              </button>
+              <button type="button" onClick={() => setMode("linkedin")}>
+                {t("import.open")}
+              </button>
+            </>
           ) : null}
         </div>
       </div>
-      {editing ? (
+      {mode === "edit" ? (
         <ProfileEditor
-          initial={profile}
+          initial={imported ?? profile}
+          pending={imported !== null}
           busy={false}
           notice={notice}
           onSave={async (saved) => {
             setProfile(saved);
+            setImported(null);
             setNotice({ kind: "info", text: t("editor.saved") });
             return true;
           }}
-          onClose={() => setEditing(false)}
+          onClose={() => {
+            setImported(null);
+            setMode("cv");
+          }}
         />
-      ) : (
-        <CvView data={toCvData(profile)} />
-      )}
+      ) : null}
+      {mode === "linkedin" ? (
+        <ImportPage
+          current={profile}
+          onCancel={() => setMode("cv")}
+          onApply={(merged) => {
+            setImported(merged);
+            setNotice({ kind: "info", text: t("import.applied") });
+            setMode("edit");
+          }}
+        />
+      ) : null}
+      {mode === "cv" ? <CvView data={toCvData(profile)} /> : null}
     </>
   );
 }

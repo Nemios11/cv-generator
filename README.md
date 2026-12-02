@@ -154,6 +154,15 @@ con un modello open source che gira nel nostro container `translator/`: i testi 
 dall'infrastruttura. La traduzione è una bozza da rivedere prima di salvare
 ([ADR 0009](docs/adr/0009-traduzione-automatica.md)).
 
+**Import da LinkedIn:** dall'area personale (anche senza un profilo) si sceglie lo ZIP che LinkedIn
+fornisce con *Ottieni una copia dei tuoi dati*.
+- L'archivio si legge nel browser e non viene caricato: si leggono solo i file del profilo.
+- Le differenze con il profilo si rivedono campo per campo: i campi vuoti si riempiono, nei conflitti
+  di default resta il profilo, le voci che non sono su LinkedIn non vengono toccate.
+- Il risultato si apre nell'editor da salvare ([ADR 0010](docs/adr/0010-import-linkedin.md)).
+
+Prova senza account: `/demo/import`.
+
 ## Roadmap
 
 | # | Milestone |

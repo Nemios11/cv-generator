@@ -6,9 +6,11 @@ import { toCvData } from "./api/toCvData";
 import type { MeDto, ProfileDto } from "./api/types";
 import { CvView } from "./CvView";
 import { ProfileEditor } from "./editor/ProfileEditor";
+import { ImportPage } from "./import/ImportPage";
 import { VariantsPage, type VariantBackend } from "./variants/VariantsPage";
 
 type Loaded = { me: MeDto; profile: VersionedProfile | null };
+type View = "cv" | "edit" | "variants" | "linkedin";
 
 /** The signed-in area: the user's profile (CV, editor, targeted CVs), import/export and deletion. */
 export function Workspace() {
@@ -17,8 +19,10 @@ export function Workspace() {
   const [state, setState] = useState<Loaded | null>(null);
   const [message, setMessage] = useState<{ kind: "error" | "info"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [view, setView] = useState<"cv" | "edit" | "variants">("cv");
+  const [view, setView] = useState<View>("cv");
   const editing = view === "edit";
+  /** The profile with the LinkedIn data, not saved yet: the editor opens on it. */
+  const [imported, setImported] = useState<ProfileDto | null>(null);
   /** Unsaved changes on the variants page, checked before leaving it. */
   const variantsDirty = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -37,7 +41,7 @@ export function Workspace() {
     [api],
   );
 
-  function go(next: "cv" | "edit" | "variants") {
+  function go(next: View) {
     if (view === "variants" && variantsDirty.current && !window.confirm(t("editor.confirmDiscard"))) return;
     variantsDirty.current = false;
     setMessage(null);
@@ -163,6 +167,11 @@ export function Workspace() {
               {t("editor.showCv")}
             </button>
           ) : null}
+          {state?.profile && view === "cv" ? (
+            <button type="button" disabled={busy} onClick={() => go("linkedin")}>
+              {t("import.open")}
+            </button>
+          ) : null}
           <button type="button" disabled={busy || !state || view !== "cv"} onClick={() => fileInput.current?.click()}>
             {t("importJson")}
           </button>
@@ -194,14 +203,33 @@ export function Workspace() {
           {message.text}
         </p>
       ) : null}
-      {state?.profile && editing ? (
+      {state && editing && (imported || state.profile) ? (
         <ProfileEditor
-          initial={state.profile.profile}
+          initial={imported ?? state.profile!.profile}
+          pending={imported !== null}
           busy={busy}
           notice={message}
-          onSave={(profile) => save(profile, state.profile?.etag ?? null, t("editor.saved"))}
+          onSave={async (profile) => {
+            const ok = await save(profile, state.profile?.etag ?? null, t("editor.saved"));
+            if (ok) setImported(null);
+            return ok;
+          }}
           translate={(from, to, texts) => api.translate(from, to, texts)}
-          onClose={() => setView("cv")}
+          onClose={() => {
+            setImported(null);
+            setView("cv");
+          }}
+        />
+      ) : null}
+      {state && view === "linkedin" ? (
+        <ImportPage
+          current={state.profile?.profile ?? null}
+          onCancel={() => go("cv")}
+          onApply={(profile) => {
+            setImported(profile);
+            setMessage({ kind: "info", text: t("import.applied") });
+            setView("edit");
+          }}
         />
       ) : null}
       {state?.profile && view === "variants" ? (
@@ -215,7 +243,7 @@ export function Workspace() {
         />
       ) : null}
       {state?.profile && view === "cv" ? <CvView data={toCvData(state.profile.profile)} /> : null}
-      {state && !state.profile ? (
+      {state && !state.profile && view === "cv" ? (
         <main className="landing">
           <h1>{t("noProfileTitle")}</h1>
           <p className="summary">{t("noProfileIntro")}</p>
@@ -226,6 +254,11 @@ export function Workspace() {
               {t("createProfile")}
             </button>
           </form>
+          <p className="summary">
+            <button type="button" disabled={busy} onClick={() => go("linkedin")}>
+              {t("import.open")}
+            </button>
+          </p>
         </main>
       ) : null}
     </>

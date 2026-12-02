@@ -43,6 +43,7 @@ export function ProfileEditor({
   busy,
   notice,
   translate,
+  pending = false,
 }: {
   initial: ProfileDto;
   onSave: (profile: ProfileDto) => Promise<boolean>;
@@ -52,15 +53,20 @@ export function ProfileEditor({
   notice?: { kind: "error" | "info"; text: string } | null;
   /** Machine translation; without it (demo) the translate buttons are not shown. */
   translate?: Translate;
+  /** `initial` is not saved yet (e.g. the result of an import): the editor starts dirty. */
+  pending?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const [draft, setDraft] = useState<Draft>(() => toDraft(initial));
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setDirty] = useState(pending);
   const [submitted, setSubmitted] = useState(false);
   const errors: Errors = useMemo(() => (submitted ? validate(draft) : {}), [draft, submitted]);
   const [autoFilled, setAutoFilled] = useState(() => new WeakMap<object, Lang>());
   const [translating, setTranslating] = useState(false);
-  const [translateNotice, setTranslateNotice] = useState<{ kind: "error" | "info"; text: string } | null>(null);
+  // Opened on an import: the page's message (what to do with it) stays until the first save.
+  const [translateNotice, setTranslateNotice] = useState<{ kind: "error" | "info"; text: string } | null>(() =>
+    pending && notice?.kind === "info" ? notice : null,
+  );
   /** A save error from the page wins over the outcome of a translation. */
   const shown = notice?.kind === "error" ? notice : translateNotice;
   const errorCount = Object.keys(errors).length;

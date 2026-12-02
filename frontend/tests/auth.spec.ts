@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { strToU8, zipSync } from 'fflate';
 
 /**
  * End-to-end login against the real stack: Keycloak (compose.yaml), the backend
@@ -96,6 +97,25 @@ test('sign in with PKCE, create, edit, read and delete the own profile', async (
   await page.getByRole('button', { name: 'View CV' }).click();
 
   // Deleting the profile also erases the targeted CVs.
+  page.once('dialog', (d) => void d.accept());
+  await page.getByRole('button', { name: 'Delete profile' }).click();
+  await expect(page.getByRole('heading', { name: "You don't have a profile yet" })).toBeVisible();
+
+  // Without a profile, start from a (fictional) LinkedIn export: the first save creates it.
+  const linkedIn = zipSync({
+    'Profile.csv': strToU8('First Name,Last Name,Headline\r\nDemo,Example,Test engineer\r\n'),
+    'Positions.csv': strToU8('Company Name,Title,Description,Location,Started On,Finished On\r\nExample Labs,QA engineer,,,Apr 2021,\r\n'),
+  });
+  await page.getByRole('button', { name: 'Import from LinkedIn' }).click();
+  await page.getByTestId('linkedin-file').setInputFiles({ name: 'linkedin.zip', mimeType: 'application/zip', buffer: Buffer.from(linkedIn) });
+  await expect(page.getByRole('checkbox', { name: 'Add “QA engineer · Example Labs”' })).toBeChecked();
+  await page.getByRole('button', { name: 'Open in the editor' }).click();
+  await expect(page.getByLabel('Full name')).toHaveValue('Demo Example');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('All changes saved')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Demo Example');
+  await expect(page.getByRole('tab', { name: 'Example Labs' })).toBeVisible();
   page.once('dialog', (d) => void d.accept());
   await page.getByRole('button', { name: 'Delete profile' }).click();
   await expect(page.getByRole('heading', { name: "You don't have a profile yet" })).toBeVisible();

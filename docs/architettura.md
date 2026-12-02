@@ -164,11 +164,12 @@ frontend/
 ├── index.html           ← unica pagina HTML; carica /src/main.tsx
 ├── src/
 │   ├── main.tsx         ← punto d'ingresso: monta React nel <div id="root">, carica font, CSS e i18n
-│   ├── App.tsx          ← percorsi: /demo e /demo/editor (esempio, senza login) e / (login, poi il proprio profilo)
+│   ├── App.tsx          ← percorsi: /demo, /demo/editor, /demo/variants, /demo/import (esempio, senza login) e / (login, poi il proprio profilo)
 │   ├── auth/config.ts   ← configurazione OIDC (Keycloak, PKCE)
-│   ├── Workspace.tsx    ← area riservata: CV o editor del profilo, import/export JSON, eliminazione
+│   ├── Workspace.tsx    ← area riservata: CV o editor del profilo, import/export JSON, import LinkedIn, eliminazione
 │   ├── editor/          ← editor del profilo: bozza, validazione, campi IT/EN, stile
 │   ├── variants/        ← CV mirati: pagina, anteprima (applyVariant = regole del backend)
+│   ├── import/          ← import da LinkedIn nel browser: ZIP, CSV, unione con il profilo, revisione (ADR 0010)
 │   ├── CvView.tsx       ← il componente che disegna il CV (toolbar, sezioni, footer)
 │   ├── api/             ← client HTTP, tipi dell'API, conversione profilo → vista
 │   ├── data/types.ts    ← tipi della vista del CV
@@ -208,6 +209,19 @@ I file `.tsx` sono TypeScript con JSX, la sintassi tipo HTML che React trasforma
 - `toPayload()` pulisce la bozza prima dell'invio: spazi ai bordi, righe vuote, tecnologie duplicate.
 - Le voci nuove ricevono un UUID generato nel browser, che l'API accetta.
 - Uscire con modifiche non salvate chiede conferma.
+
+### Import da LinkedIn
+Tutto avviene nel browser ([ADR 0010](adr/0010-import-linkedin.md)):
+```
+ZIP dell'export ──archive.ts──▶ solo i CSV del profilo ──linkedin.ts──▶ voci nel formato dell'editor
+                                                                            │
+profilo attuale (bozza) ───────────────────merge.ts (buildPlan)─────────────┘
+        │
+        ▼
+revisione campo per campo (ImportPage) ──applyPlan──▶ editor, modifiche non salvate ──Salva──▶ PUT /api/profile
+```
+- Il server riceve solo il profilo salvato: messaggi e contatti dell'archivio non vengono mai letti.
+- I testi di LinkedIn vanno nella lingua scelta dall'utente. L'altra si traduce poi nell'editor.
 
 ### Privacy nel frontend
 - Nessuna risorsa di terze parti: il font Inter è distribuito con l'app (`@fontsource/inter`) e non ci sono CDN né tracker.

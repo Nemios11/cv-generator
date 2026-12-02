@@ -466,3 +466,176 @@
         padding: 12px 16px;
     }
 }
+
+/* ------------------------------------------------ LinkedIn import (ADR 0010) */
+
+.import .checkbox {
+    margin: 0;
+}
+
+.import-steps {
+    list-style: decimal;
+    margin: 20px 0 12px;
+    padding-left: 22px;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.import-steps li + li {
+    margin-top: 4px;
+}
+
+.import-steps + .field-hint {
+    margin-bottom: 24px;
+}
+
+.import fieldset.field {
+    border: 0;
+    padding: 0;
+    margin: 0 0 20px;
+}
+
+.import input[type="file"] {
+    display: block;
+    width: 100%;
+    padding: 10px;
+    border: 1px dashed var(--line);
+    border-radius: 10px;
+    background: var(--glass);
+    color: var(--muted);
+    font: inherit;
+    font-size: 14px;
+}
+
+.import input[type="file"]::file-selector-button {
+    margin-right: 12px;
+    padding: 8px 16px;
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+}
+
+.import-choice-row,
+.import-skills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 20px;
+    margin: 6px 0;
+}
+
+.import-skills {
+    margin-bottom: 16px;
+}
+
+.import-change {
+    border: 0;
+    border-top: 1px solid var(--line);
+    margin: 0;
+    padding: 10px 0 12px;
+}
+
+.entry-card .import-change:first-of-type,
+.editor-section > .import-change:first-of-type {
+    border-top: 0;
+}
+
+.import-change > legend {
+    float: left;
+    width: 100%;
+    margin-bottom: 6px;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.import-option {
+    clear: both;
+    display: grid;
+    grid-template-columns: 16px 74px minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+    padding: 4px 0;
+    font-size: 14px;
+    color: var(--ink);
+    cursor: pointer;
+}
+
+.import-option input {
+    width: 16px;
+    height: 16px;
+    margin: 2px 0 0;
+    accent-color: var(--accent);
+}
+
+.import-source {
+    color: var(--faint);
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding-top: 2px;
+}
+
+.import-value,
+.import-details dd {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.import-badge {
+    flex: none;
+    white-space: nowrap;
+    display: inline-block;
+    margin-left: 8px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--accent);
+    color: var(--ink);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    vertical-align: middle;
+}
+
+.import-badge.muted {
+    border-color: var(--line);
+    color: var(--faint);
+}
+
+.import-details {
+    margin: 4px 0 10px;
+    font-size: 14px;
+}
+
+.import-details > div {
+    display: grid;
+    grid-template-columns: 160px minmax(0, 1fr);
+    gap: 10px;
+    padding: 3px 0;
+}
+
+.import-details dt {
+    color: var(--faint);
+}
+
+.import-details dd {
+    margin: 0;
+    color: var(--ink);
+}
+
+.import .editor-footer-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.import .editor-footer-actions button {
+    white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+    .import-details > div {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+}
