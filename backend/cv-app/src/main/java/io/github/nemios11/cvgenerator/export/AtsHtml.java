@@ -16,7 +16,7 @@ final class AtsHtml {
 
     private static final String CSS = """
             @page { size: A4; margin: 14mm 16mm 16mm; }
-            body { font-family: sans-serif; font-size: 10pt; line-height: 1.35; color: #1a202c; margin: 0; }
+            body { font-family: Inter, sans-serif; font-size: 10pt; line-height: 1.35; color: #1a202c; margin: 0; }
             p { margin: 0 0 1.2mm; }
             h1 { font-size: 20pt; margin: 0; }
             .headline { font-size: 12pt; color: #4a5568; margin: 1mm 0 3mm; }
@@ -157,7 +157,7 @@ final class AtsHtml {
         return Arrays.stream(text.split("\\R")).map(String::strip).filter(p -> !p.isEmpty()).toList();
     }
 
-    private static String link(String href, String text) {
+    static String link(String href, String text) {
         return "<a href=\"" + esc(href) + "\">" + esc(text) + "</a>";
     }
 

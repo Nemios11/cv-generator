@@ -1,5 +1,6 @@
 package io.github.nemios11.cvgenerator.export;
 
+import io.github.nemios11.cvgenerator.domain.variant.CvVariant.Template;
 import io.github.nemios11.cvgenerator.domain.variant.ResolvedCv;
 import io.github.nemios11.cvgenerator.domain.variant.ResolvedCv.Header;
 import java.io.ByteArrayOutputStream;
@@ -21,97 +22,110 @@ import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTSectPr;
 import org.springframework.stereotype.Component;
 
 /**
- * ATS CV as DOCX (Apache POI), with the same content and order as the PDF.
+ * The CV as DOCX (Apache POI), with the same content and order as the PDF.
  * One column, no tables, text boxes or images: what CV parsers and recruiters
- * editing the file expect.
+ * editing the file expect. Both templates share the structure; the Portfolio
+ * one has the accent color and typography of the web view on a white page,
+ * since dark pages work badly in Word (ADR 0011). Colors keep WCAG AA contrast.
  */
 @Component
 public class DocxExporter {
 
-    private static final String FONT = "Arial";
-    private static final String INK = "1A202C";
-    private static final String MUTED = "4A5568";
+    /** Colors and type of one template. */
+    private record Style(String font, String ink, String muted, String accent, int nameSize, boolean upperHeadings) {}
+
+    private static final Style ATS = new Style("Arial", "1A202C", "4A5568", "1A202C", 20, true);
+    /**
+     * Accent: the web purple darkened to 7.1:1 on white. Arial, not Inter: Word
+     * replaces fonts that are not installed, and Inter rarely is.
+     */
+    private static final Style PORTFOLIO = new Style("Arial", "14091E", "4A4550", "6D28D9", 26, false);
+
     /** Twentieths of a point per millimetre. */
     private static final double TWIPS_PER_MM = 56.6929;
 
-    public byte[] export(ResolvedCv cv) {
+    public byte[] export(ResolvedCv cv, Template template) {
+        Style s = template == Template.PORTFOLIO ? PORTFOLIO : ATS;
         CvText t = CvText.of(cv.language());
         Header h = cv.header();
         try (XWPFDocument doc = new XWPFDocument()) {
             page(doc);
             doc.getProperties().getCoreProperties().setTitle(h.fullName());
             doc.getProperties().getCoreProperties().setCreator(h.fullName());
+            language(doc, cv.language().name().toLowerCase(Locale.ROOT));
+            Writer w = new Writer(doc, s);
 
-            text(doc.createParagraph(), h.fullName(), 20, true, INK);
+            w.text(doc.createParagraph(), h.fullName(), s.nameSize(), true, s.ink());
             if (!h.headline().isEmpty()) {
-                text(doc.createParagraph(), h.headline(), 12, false, MUTED);
+                boolean portfolio = template == Template.PORTFOLIO;
+                w.text(doc.createParagraph(), h.headline(), 12, portfolio, portfolio ? s.accent() : s.muted());
             }
             for (String p : AtsHtml.paragraphs(h.summary())) {
-                text(doc.createParagraph(), p, 10, false, INK);
+                w.text(doc.createParagraph(), p, 10, false, s.ink());
             }
-            contacts(doc, h);
+            w.contacts(h);
 
             if (!cv.experiences().isEmpty()) {
-                heading(doc, t.experience());
+                w.heading(t.experience());
                 for (var job : cv.experiences()) {
-                    title(doc, job.role() + " @ " + job.company());
-                    meta(doc, AtsHtml.join(t.period(job.start(), job.end()), job.location()));
-                    bullets(doc, job.bullets());
-                    tags(doc, job.technologies());
+                    w.title(job.role() + " @ " + job.company());
+                    w.meta(AtsHtml.join(t.period(job.start(), job.end()), job.location()));
+                    w.bullets(job.bullets());
+                    w.tags(job.technologies());
                 }
             }
             if (!cv.projects().isEmpty()) {
-                heading(doc, t.projects());
+                w.heading(t.projects());
                 for (var p : cv.projects()) {
-                    title(doc, p.name());
+                    w.title(p.name());
                     for (String paragraph : AtsHtml.paragraphs(p.description())) {
-                        text(doc.createParagraph(), paragraph, 10, false, INK);
+                        w.text(doc.createParagraph(), paragraph, 10, false, s.ink());
                     }
-                    bullets(doc, p.highlights());
-                    tags(doc, p.technologies());
+                    w.bullets(p.highlights());
+                    w.tags(p.technologies());
                     if (!p.url().isEmpty()) {
-                        link(doc.createParagraph(), p.url(), CvText.displayUrl(p.url()));
+                        w.link(doc.createParagraph(), p.url(), CvText.displayUrl(p.url()));
                     }
                 }
             }
             if (!cv.skills().isEmpty()) {
-                heading(doc, t.skills());
-                for (var s : cv.skills()) {
+                w.heading(t.skills());
+                for (var g : cv.skills()) {
                     XWPFParagraph row = doc.createParagraph();
-                    run(row, s.name() + ": ", 10, true, INK);
-                    run(row, String.join(" · ", s.items()), 10, false, INK);
+                    w.run(row, g.name() + ": ", 10, true, s.ink());
+                    w.run(row, String.join(" · ", g.items()), 10, false, s.ink());
                 }
             }
             if (!cv.education().isEmpty()) {
-                heading(doc, t.education());
+                w.heading(t.education());
                 for (var e : cv.education()) {
-                    title(doc, e.qualification());
-                    meta(doc, AtsHtml.join(e.institution(), e.location(), CvText.span(e.start(), e.end())));
+                    w.title(e.qualification());
+                    w.meta(AtsHtml.join(e.institution(), e.location(), CvText.span(e.start(), e.end())));
                 }
             }
             if (!cv.certifications().isEmpty()) {
-                heading(doc, t.certifications());
+                w.heading(t.certifications());
                 for (var c : cv.certifications()) {
                     XWPFParagraph row = doc.createParagraph();
-                    run(row, c.name(), 10, true, INK);
-                    run(row, " · " + AtsHtml.join(c.issuer(), CvText.month(c.issued())), 10, false, INK);
+                    w.run(row, c.name(), 10, true, s.ink());
+                    w.run(row, " · " + AtsHtml.join(c.issuer(), CvText.month(c.issued())), 10, false, s.ink());
                     if (!c.url().isEmpty()) {
-                        run(row, " · ", 10, false, INK);
-                        link(row, c.url(), CvText.displayUrl(c.url()));
+                        w.run(row, " · ", 10, false, s.ink());
+                        w.link(row, c.url(), CvText.displayUrl(c.url()));
                     }
                 }
             }
             if (!cv.languages().isEmpty()) {
-                heading(doc, t.languages());
+                w.heading(t.languages());
                 List<String> spoken = cv.languages().stream()
                         .map(l -> l.language() + " — " + t.level(l.level()))
                         .toList();
-                text(doc.createParagraph(), String.join(" · ", spoken), 10, false, INK);
+                w.text(doc.createParagraph(), String.join(" · ", spoken), 10, false, s.ink());
             }
 
             XWPFParagraph privacy = doc.createParagraph();
             privacy.setSpacingBefore(360);
-            text(privacy, t.privacy(), 8, false, MUTED);
+            w.text(privacy, t.privacy(), 8, false, s.muted());
 
             ByteArrayOutputStream out = new ByteArrayOutputStream(32 * 1024);
             doc.write(out);
@@ -138,78 +152,94 @@ public class DocxExporter {
         return BigInteger.valueOf(Math.round(millimetres * TWIPS_PER_MM));
     }
 
-    private static void contacts(XWPFDocument doc, Header h) {
-        List<Runnable> parts = new ArrayList<>();
-        XWPFParagraph p = doc.createParagraph();
-        if (!h.location().isEmpty()) parts.add(() -> run(p, h.location(), 10, false, INK));
-        if (!h.email().isEmpty()) parts.add(() -> link(p, "mailto:" + h.email(), h.email()));
-        if (!h.phone().isEmpty()) parts.add(() -> run(p, h.phone(), 10, false, INK));
-        for (String url : List.of(h.linkedin(), h.github(), h.website())) {
-            if (!url.isEmpty()) parts.add(() -> link(p, url, CvText.displayUrl(url)));
+    /** Document language (w:lang of the default run style): screen readers pick the voice from it. */
+    private static void language(XWPFDocument doc, String lang) {
+        String tag = "it".equals(lang) ? "it-IT" : "en-GB";
+        if (doc.getStyles() == null) {
+            doc.createStyles();
         }
-        for (int i = 0; i < parts.size(); i++) {
-            if (i > 0) run(p, " · ", 10, false, INK);
-            parts.get(i).run();
-        }
+        doc.getStyles().setSpellingLanguage(tag);
     }
 
-    /** Section heading: Word's "Heading 1" outline level, bold, upper case, rule below. */
-    private static void heading(XWPFDocument doc, String text) {
-        XWPFParagraph p = doc.createParagraph();
-        p.setSpacingBefore(240);
-        p.setSpacingAfter(80);
-        p.setBorderBottom(Borders.SINGLE);
-        CTPPr ppr = p.getCTP().isSetPPr() ? p.getCTP().getPPr() : p.getCTP().addNewPPr();
-        ppr.addNewOutlineLvl().setVal(BigInteger.ZERO);
-        p.setKeepNext(true);
-        text(p, text.toUpperCase(Locale.ROOT), 11, true, INK);
-    }
+    /** Writes paragraphs in one template's style. */
+    private record Writer(XWPFDocument doc, Style s) {
 
-    private static void title(XWPFDocument doc, String text) {
-        XWPFParagraph p = doc.createParagraph();
-        p.setSpacingBefore(120);
-        p.setKeepNext(true);
-        text(p, text, 11, true, INK);
-    }
-
-    private static void meta(XWPFDocument doc, String text) {
-        if (!text.isEmpty()) text(doc.createParagraph(), text, 10, false, MUTED);
-    }
-
-    private static void bullets(XWPFDocument doc, List<String> items) {
-        for (String item : items) {
+        void contacts(Header h) {
+            List<Runnable> parts = new ArrayList<>();
             XWPFParagraph p = doc.createParagraph();
-            p.setIndentationLeft(284);
-            p.setIndentationHanging(284);
-            text(p, "• " + item, 10, false, INK);
+            if (!h.location().isEmpty()) parts.add(() -> run(p, h.location(), 10, false, s.ink()));
+            if (!h.email().isEmpty()) parts.add(() -> link(p, "mailto:" + h.email(), h.email()));
+            if (!h.phone().isEmpty()) parts.add(() -> run(p, h.phone(), 10, false, s.ink()));
+            for (String url : List.of(h.linkedin(), h.github(), h.website())) {
+                if (!url.isEmpty()) parts.add(() -> link(p, url, CvText.displayUrl(url)));
+            }
+            for (int i = 0; i < parts.size(); i++) {
+                if (i > 0) run(p, " · ", 10, false, s.ink());
+                parts.get(i).run();
+            }
         }
-    }
 
-    private static void tags(XWPFDocument doc, List<String> tags) {
-        if (!tags.isEmpty()) text(doc.createParagraph(), String.join(" · ", tags), 9, false, INK);
-    }
+        /** Section heading: Word's "Heading 1" outline level, bold, rule below. */
+        void heading(String text) {
+            XWPFParagraph p = doc.createParagraph();
+            p.setSpacingBefore(240);
+            p.setSpacingAfter(80);
+            p.setBorderBottom(Borders.SINGLE);
+            CTPPr ppr = p.getCTP().isSetPPr() ? p.getCTP().getPPr() : p.getCTP().addNewPPr();
+            ppr.addNewOutlineLvl().setVal(BigInteger.ZERO);
+            p.setKeepNext(true);
+            String shown = s.upperHeadings() ? text.toUpperCase(Locale.ROOT) : text;
+            text(p, shown, s.upperHeadings() ? 11 : 14, true, s.accent());
+        }
 
-    private static void text(XWPFParagraph p, String text, int size, boolean bold, String color) {
-        p.setSpacingAfter(Math.max(p.getSpacingAfter(), 60));
-        run(p, text, size, bold, color);
-    }
+        void title(String text) {
+            XWPFParagraph p = doc.createParagraph();
+            p.setSpacingBefore(120);
+            p.setKeepNext(true);
+            CTPPr ppr = p.getCTP().isSetPPr() ? p.getCTP().getPPr() : p.getCTP().addNewPPr();
+            ppr.addNewOutlineLvl().setVal(BigInteger.ONE);
+            text(p, text, 11, true, s.ink());
+        }
 
-    private static void run(XWPFParagraph p, String text, int size, boolean bold, String color) {
-        XWPFRun r = p.createRun();
-        style(r, size, bold, color);
-        r.setText(text);
-    }
+        void meta(String text) {
+            if (!text.isEmpty()) text(doc.createParagraph(), text, 10, false, s.muted());
+        }
 
-    private static void link(XWPFParagraph p, String url, String text) {
-        XWPFHyperlinkRun r = p.createHyperlinkRun(url);
-        style(r, 10, false, INK);
-        r.setText(text);
-    }
+        void bullets(List<String> items) {
+            for (String item : items) {
+                XWPFParagraph p = doc.createParagraph();
+                p.setIndentationLeft(284);
+                p.setIndentationHanging(284);
+                text(p, "• " + item, 10, false, s.ink());
+            }
+        }
 
-    private static void style(XWPFRun r, int size, boolean bold, String color) {
-        r.setFontFamily(FONT);
-        r.setFontSize(size);
-        r.setBold(bold);
-        r.setColor(color);
+        void tags(List<String> tags) {
+            if (!tags.isEmpty()) text(doc.createParagraph(), String.join(" · ", tags), 9, false, s.accent());
+        }
+
+        void text(XWPFParagraph p, String text, int size, boolean bold, String color) {
+            p.setSpacingAfter(Math.max(p.getSpacingAfter(), 60));
+            run(p, text, size, bold, color);
+        }
+
+        void run(XWPFParagraph p, String text, int size, boolean bold, String color) {
+            XWPFRun r = p.createRun();
+            style(r, size, bold, color);
+            r.setText(text);
+        }
+
+        void link(XWPFParagraph p, String url, String text) {
+            XWPFHyperlinkRun r = p.createHyperlinkRun(url);
+            style(r, 10, false, s.accent());
+            r.setText(text);
+        }
+
+        private void style(XWPFRun r, int size, boolean bold, String color) {
+            r.setFontFamily(s.font());
+            r.setFontSize(size);
+            r.setBold(bold);
+            r.setColor(color);
+        }
     }
 }
