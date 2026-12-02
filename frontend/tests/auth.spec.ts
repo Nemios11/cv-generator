@@ -94,6 +94,13 @@ test('sign in with PKCE, create, edit, read and delete the own profile', async (
     const { size } = await import('node:fs').then((fs) => fs.promises.stat(path));
     expect(size).toBeGreaterThan(1000);
   }
+  // The same CV in the Portfolio template, built by the backend too.
+  await page.getByLabel('Template').selectOption('portfolio');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('CV saved.')).toBeVisible();
+  const portfolio = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'PDF', exact: true }).click();
+  expect((await portfolio).suggestedFilename()).toBe('CV Demo Example - QA.pdf');
   await page.getByRole('button', { name: 'View CV' }).click();
 
   // Deleting the profile also erases the targeted CVs.

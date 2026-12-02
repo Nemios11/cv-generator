@@ -25,6 +25,32 @@ export const variantsIt = {
   saveFirst: "Salva prima di scaricare",
   saved: "CV salvato.",
   demoNoDownload: "Nella demo i file PDF e DOCX non sono disponibili.",
+  template: "Template",
+  templates: { ats: "ATS (per i portali)", portfolio: "Portfolio (per le persone)" },
+  templateHint: "ATS: una colonna, chiaro, letto bene dai sistemi di selezione. Portfolio: il design scuro del sito, per chi legge.",
+  role: {
+    title: "Suggerimenti per ruolo",
+    intro:
+      "Scegli il ruolo per cui ti candidi: si selezionano le tecnologie del tuo profilo legate al ruolo, e le esperienze e i progetti senza nessuna di queste vengono proposti come nascosti. Puoi sempre cambiare la selezione qui sotto.",
+    role: "Ruolo",
+    choose: "Scegli un ruolo…",
+    roles: {
+      backend: "Backend",
+      frontend: "Frontend",
+      fullstack: "Full stack",
+      devops: "DevOps / Cloud",
+      data: "Dati",
+      mobile: "Mobile",
+    },
+    technologies: "Tecnologie del ruolo",
+    willHide_one: "Verrebbe nascosta {{count}} voce:",
+    willHide_other: "Verrebbero nascoste {{count}} voci:",
+    nothingToHide: "Nessuna voce da nascondere con queste tecnologie.",
+    untouched: "Le voci senza tecnologie non vengono toccate.",
+    apply: "Applica alla selezione",
+    noTechnologies:
+      "Per avere suggerimenti per ruolo, aggiungi le tecnologie alle esperienze e ai progetti del profilo.",
+  },
 };
 
 export const variantsEn: typeof variantsIt = {
@@ -53,4 +79,29 @@ export const variantsEn: typeof variantsIt = {
   saveFirst: "Save before downloading",
   saved: "CV saved.",
   demoNoDownload: "PDF and DOCX files are not available in the demo.",
+  template: "Template",
+  templates: { ats: "ATS (for job portals)", portfolio: "Portfolio (for people)" },
+  templateHint: "ATS: one column, plain, read well by applicant tracking systems. Portfolio: the dark design of the site, for human readers.",
+  role: {
+    title: "Suggestions by role",
+    intro:
+      "Choose the role you are applying for: the technologies of your profile related to it are selected, and experiences and projects with none of them are proposed as hidden. You can always change the selection below.",
+    role: "Role",
+    choose: "Choose a role…",
+    roles: {
+      backend: "Backend",
+      frontend: "Frontend",
+      fullstack: "Full stack",
+      devops: "DevOps / Cloud",
+      data: "Data",
+      mobile: "Mobile",
+    },
+    technologies: "Technologies of the role",
+    willHide_one: "{{count}} entry would be hidden:",
+    willHide_other: "{{count}} entries would be hidden:",
+    nothingToHide: "No entry to hide with these technologies.",
+    untouched: "Entries without technologies are left as they are.",
+    apply: "Apply to the selection",
+    noTechnologies: "To get suggestions by role, add technologies to the experiences and projects of your profile.",
+  },
 };

@@ -7,6 +7,7 @@ import type { ItemDto, ProfileDto, TextDto, VariantDto } from "../api/types";
 import { CvView } from "../CvView";
 import { ItemControls, Section, TextField, move } from "../editor/fields";
 import { applyVariant, arrange } from "./applyVariant";
+import { RoleSuggestions } from "./RoleSuggestions";
 
 /** What the page needs from the server; the demo provides an in-memory one. */
 export interface VariantBackend {
@@ -179,6 +180,7 @@ export function VariantsPage({
         data={previewData}
         preview={{
           lang: draft.language,
+          template: draft.template ?? "ats",
           actions: (
             <button type="button" className="primary" onClick={() => setPreview(false)}>
               {t("variants.backToVariant")}
@@ -300,6 +302,7 @@ function VariantForm({
   const hidden = new Set(draft.hidden ?? []);
   const order = draft.order ?? [];
   const languageId = useId();
+  const templateId = useId();
   const summaryId = useId();
 
   function toggle(id: string | undefined, show: boolean) {
@@ -348,7 +351,7 @@ function VariantForm({
   return (
     <>
       <Section id="variant-settings" title={t("variants.settings")}>
-        <div className="grid two">
+        <div className="grid three">
           <TextField
             label={t("variants.name")}
             value={draft.name}
@@ -368,7 +371,22 @@ function VariantForm({
               <option value="en">English</option>
             </select>
           </div>
+          <div className="field">
+            <label htmlFor={templateId}>{t("variants.template")}</label>
+            <select
+              id={templateId}
+              value={draft.template ?? "ats"}
+              aria-describedby={`${templateId}-hint`}
+              onChange={(e) => change((v) => ({ ...v, template: e.target.value as "ats" | "portfolio" }))}
+            >
+              <option value="ats">{t("variants.templates.ats")}</option>
+              <option value="portfolio">{t("variants.templates.portfolio")}</option>
+            </select>
+          </div>
         </div>
+        <p className="field-hint" id={`${templateId}-hint`}>
+          {t("variants.templateHint")}
+        </p>
         <TextField
           label={t("variants.headline")}
           value={draft.headline ?? ""}
@@ -394,6 +412,8 @@ function VariantForm({
           </span>
         </div>
       </Section>
+
+      <RoleSuggestions profile={profile} draft={draft} change={change} />
 
       {SECTIONS.map((section) => {
         const entries = arrange((profile[section] ?? []) as unknown as Entry[], order);

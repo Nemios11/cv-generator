@@ -163,6 +163,14 @@ fornisce con *Ottieni una copia dei tuoi dati*.
 
 Prova senza account: `/demo/import`.
 
+**Template e ruoli:** ogni CV mirato si scarica in **ATS** (chiaro, una colonna, per i portali) o
+**Portfolio** (il design scuro del sito per il PDF, una versione chiara per il DOCX).
+- I *Suggerimenti per ruolo* (Backend, Frontend, DevOps…) propongono cosa nascondere in base alle
+  tecnologie del profilo; la selezione resta modificabile.
+- I PDF sono **accessibili** (PDF/UA, con struttura e font incorporati).
+- L'app è controllata con axe-core sulle regole WCAG 2.2 AA
+  ([ADR 0011](docs/adr/0011-portfolio-ruoli-accessibilita.md)).
+
 ## Roadmap
 
 | # | Milestone |

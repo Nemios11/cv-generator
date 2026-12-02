@@ -21,7 +21,7 @@ Decisioni prese con l'utente:
 - **Ordine:** `order` elenca gli id delle voci nell'ordine del CV. Le voci non elencate seguono
   nell'ordine del profilo.
 - Gli id che non esistono più nel profilo (voci eliminate) vengono ignorati.
-- **Template:** solo ATS per ora. Il Portfolio arriva in M5.
+- **Template:** ATS o Portfolio ([ADR 0011](0011-portfolio-ruoli-accessibilita.md), M5).
 
 ### Id stabili per gli elementi delle liste
 - Per nascondere un singolo punto serve un'identità che sopravviva a modifiche e riordini.
