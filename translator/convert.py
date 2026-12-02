@@ -7,6 +7,7 @@ SentencePiece models (source.spm, target.spm) used to tokenise.
 import shutil
 import subprocess
 import sys
+import time
 
 from huggingface_hub import snapshot_download
 
@@ -17,14 +18,29 @@ MODELS = {
     "en-it": ("Helsinki-NLP/opus-mt-en-it", "be5a254d936f1a8c8da080406ca582a6615e6658"),
 }
 
+FILES = ["config.json", "generation_config.json", "tokenizer_config.json", "vocab.json",
+         "source.spm", "target.spm", "pytorch_model.bin"]
+ATTEMPTS = 3
+
+
+def download(repo: str, revision: str, target: str) -> str:
+    """snapshot_download, retried: huggingface.co failing for a moment must not
+    fail the build. Files already downloaded are kept between attempts."""
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            return snapshot_download(repo, revision=revision, local_dir=target, allow_patterns=FILES)
+        except Exception as error:  # network errors come in many types
+            if attempt == ATTEMPTS:
+                raise
+            wait = attempt * 20
+            print(f"download of {repo} failed (attempt {attempt} of {ATTEMPTS}): {error}; "
+                  f"retrying in {wait} s", file=sys.stderr)
+            time.sleep(wait)
+    raise AssertionError("unreachable")
+
+
 for name, (repo, revision) in MODELS.items():
-    source = snapshot_download(
-        repo,
-        revision=revision,
-        local_dir=f"/src/{name}",
-        allow_patterns=["config.json", "generation_config.json", "tokenizer_config.json", "vocab.json",
-                        "source.spm", "target.spm", "pytorch_model.bin"],
-    )
+    source = download(repo, revision, f"/src/{name}")
     subprocess.run(
         ["ct2-transformers-converter", "--model", source, "--output_dir", f"/models/{name}",
          "--quantization", "int8"],

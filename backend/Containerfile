@@ -11,8 +11,16 @@ WORKDIR /src
 COPY . .
 # Tests are not run here: the same commit has already passed them in CI
 # (job "Backend"). The Maven cache is a build cache, it never ends up in the image.
+# Downloads (Maven itself, through the wrapper, and the dependencies) are
+# retried: a repository that fails for a moment must not fail a release.
+# 3 attempts; a compile error, already excluded by CI, would only cost time.
 RUN --mount=type=cache,target=/root/.m2 \
-    ./mvnw -B -ntp -pl cv-app -am package -DskipTests \
+    for attempt in 1 2 3; do \
+      ./mvnw -B -ntp -pl cv-app -am package -DskipTests && break; \
+      [ "$attempt" = 3 ] && exit 1; \
+      echo "Maven build failed (attempt $attempt of 3), retrying in $((attempt * 20)) s" >&2; \
+      sleep $((attempt * 20)); \
+    done \
  && cp cv-app/target/cv-app-*.jar /app.jar
 
 # --- 2. Runtime ---------------------------------------------------------------
