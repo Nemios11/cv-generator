@@ -93,14 +93,14 @@ public class VariantController {
     @Operation(summary = "Download the CV as PDF", description = "Built from the current profile. 404 without a profile.")
     public ResponseEntity<byte[]> pdf(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         Resolved r = service.resolve(caller(jwt), id);
-        return download(pdf.export(r.cv()), MediaType.APPLICATION_PDF, fileName(r, "pdf"));
+        return download(pdf.export(r.cv(), r.variant().template()), MediaType.APPLICATION_PDF, fileName(r, "pdf"));
     }
 
     @GetMapping("/{id}/cv.docx")
     @Operation(summary = "Download the CV as DOCX", description = "Built from the current profile. 404 without a profile.")
     public ResponseEntity<byte[]> docx(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         Resolved r = service.resolve(caller(jwt), id);
-        return download(docx.export(r.cv()), DOCX, fileName(r, "docx"));
+        return download(docx.export(r.cv(), r.variant().template()), DOCX, fileName(r, "docx"));
     }
 
     /** "CV Alex Example - Backend Java.pdf", without characters that are unsafe in file names. */

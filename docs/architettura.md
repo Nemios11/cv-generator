@@ -66,7 +66,7 @@ backend/
     │   ├── ProfileDto.java           ← formato JSON dell'API e del documento salvato
     │   └── ProfileMapper.java        ← DTO ↔ dominio, con percorso del campo negli errori
     ├── variant/                      ← /api/variants: CRUD, store JDBC, download PDF/DOCX
-    ├── export/                       ← CV ATS: XHTML → PDF (openhtmltopdf), DOCX (Apache POI)
+    ├── export/                       ← CV ATS e Portfolio: XHTML → PDF/UA (openhtmltopdf, font Inter), DOCX (Apache POI)
     ├── translation/                  ← POST /api/translate → servizio translator/ (ADR 0009)
     ├── web/                          ← errori RFC 9457, ETag, configurazione OpenAPI
     └── resources/
@@ -168,7 +168,7 @@ frontend/
 │   ├── auth/config.ts   ← configurazione OIDC (Keycloak, PKCE)
 │   ├── Workspace.tsx    ← area riservata: CV o editor del profilo, import/export JSON, import LinkedIn, eliminazione
 │   ├── editor/          ← editor del profilo: bozza, validazione, campi IT/EN, stile
-│   ├── variants/        ← CV mirati: pagina, anteprima (applyVariant = regole del backend)
+│   ├── variants/        ← CV mirati: pagina, anteprima (applyVariant = regole del backend), suggerimenti per ruolo
 │   ├── import/          ← import da LinkedIn nel browser: ZIP, CSV, unione con il profilo, revisione (ADR 0010)
 │   ├── CvView.tsx       ← il componente che disegna il CV (toolbar, sezioni, footer)
 │   ├── api/             ← client HTTP, tipi dell'API, conversione profilo → vista
@@ -222,6 +222,14 @@ revisione campo per campo (ImportPage) ──applyPlan──▶ editor, modifich
 ```
 - Il server riceve solo il profilo salvato: messaggi e contatti dell'archivio non vengono mai letti.
 - I testi di LinkedIn vanno nella lingua scelta dall'utente. L'altra si traduce poi nell'editor.
+
+### Accessibilità
+- `tests/a11y.spec.ts` controlla ogni pagina con axe-core sulle regole WCAG 2.2 AA, anche negli stati
+  intermedi: errori di validazione, anteprime, revisione dell'import.
+- I colori del tema scuro rispettano il contrasto AA: `--faint` è al 58% di bianco.
+- I pulsanti hanno un nome accessibile che contiene il testo visibile.
+- Le schede delle esperienze si usano da tastiera (frecce, Home/End).
+- I PDF scaricati sono taggati PDF/UA ([ADR 0011](adr/0011-portfolio-ruoli-accessibilita.md)).
 
 ### Privacy nel frontend
 - Nessuna risorsa di terze parti: il font Inter è distribuito con l'app (`@fontsource/inter`) e non ci sono CDN né tracker.

@@ -19,6 +19,10 @@ senza costi di licenza né vincoli copyleft forti sul codice dell'applicazione.
 | Frontend | React 19, TypeScript, Vite, i18next | MIT |
 | Font | Inter, distribuito con l'app (`@fontsource/inter`) | OFL-1.1 |
 | Test e2e | Playwright | Apache-2.0 |
+| Test di accessibilità | axe-core (`@axe-core/playwright`) | MPL-2.0 |
+| Export PDF / DOCX | openhtmltopdf (PDFBox) / Apache POI | LGPL-2.1 / Apache-2.0 |
+| Font nei PDF | Inter 4.1 (TTF in `cv-app/src/main/resources/fonts`) | OFL-1.1 |
+| Lettura ZIP (import LinkedIn) | fflate | MIT |
 | CI | GitHub Actions (quota gratuita dei repository privati) | — |
 
 Struttura backend:

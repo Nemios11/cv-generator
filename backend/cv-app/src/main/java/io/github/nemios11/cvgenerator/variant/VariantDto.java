@@ -12,7 +12,8 @@ import java.util.UUID;
 
 /**
  * JSON representation of a CV variant, used by the REST API and as the stored
- * document. Language and template are lower case ({@code "it"}, {@code "ats"}).
+ * document. Language and template are lower case ({@code "it"}, {@code "ats"},
+ * {@code "portfolio"}). How a Portfolio template is stored is in JdbcVariantStore.
  */
 @Schema(name = "Variant")
 public record VariantDto(
@@ -20,7 +21,7 @@ public record VariantDto(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, maxLength = CvVariant.NAME_LENGTH,
                 example = "Backend Java") String name,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, allowableValues = {"it", "en"}) String language,
-        @Schema(allowableValues = {"ats"}, defaultValue = "ats") String template,
+        @Schema(allowableValues = {"ats", "portfolio"}, defaultValue = "ats") String template,
         @Schema(description = "Replaces the profile headline in this CV; omit to use the profile one") String headline,
         @Schema(description = "Replaces the profile summary in this CV; omit to use the profile one") String summary,
         @Schema(description = "Ids of profile entries or list items left out of this CV") List<UUID> hidden,
@@ -56,9 +57,10 @@ public record VariantDto(
         if (value == null || value.isBlank()) {
             return null;
         }
-        if (value.strip().equalsIgnoreCase("ats")) {
-            return Template.ATS;
-        }
-        throw new InvalidVariantException("template", "must be \"ats\"");
+        return switch (value.strip().toLowerCase(Locale.ROOT)) {
+            case "ats" -> Template.ATS;
+            case "portfolio" -> Template.PORTFOLIO;
+            default -> throw new InvalidVariantException("template", "must be \"ats\" or \"portfolio\"");
+        };
     }
 }

@@ -44,8 +44,11 @@ public record CvVariant(
     /** The languages a CV can be written in. */
     public enum Language { IT, EN }
 
-    /** Layouts. Only the ATS one exists for now; Portfolio follows in M5. */
-    public enum Template { ATS }
+    /**
+     * Layouts: ATS (one column, plain, for CV parsers) and Portfolio (the dark
+     * design of the web view, for people). See ADR 0011.
+     */
+    public enum Template { ATS, PORTFOLIO }
 
     public CvVariant {
         Objects.requireNonNull(id, "id must not be null");

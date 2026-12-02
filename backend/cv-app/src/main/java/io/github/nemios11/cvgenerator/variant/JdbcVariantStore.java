@@ -8,7 +8,9 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /** Variants as JSONB documents; every statement filters on {@code owner_id}. */
 @Repository
@@ -102,14 +104,33 @@ public class JdbcVariantStore implements VariantStore {
         jdbc.sql("DELETE FROM cv_variant WHERE owner_id = :owner").param("owner", owner.value()).update();
     }
 
+    /**
+     * Stored documents stay readable by the previous version of the API, which
+     * accepts only "ats" as template and fails on anything else (rollback,
+     * ADR 0011): a template it does not know is stored in {@value #TEMPLATE_V2},
+     * a field it ignores, and {@code template} keeps "ats". After a rollback the
+     * CV shows as ATS instead of failing.
+     */
+    static final String TEMPLATE_V2 = "templateV2";
+
     private String write(CvVariant variant) {
-        return json.writeValueAsString(VariantDto.of(variant));
+        ObjectNode document = json.valueToTree(VariantDto.of(variant));
+        if (variant.template() != CvVariant.Template.ATS) {
+            document.put(TEMPLATE_V2, document.get("template").asString());
+            document.put("template", "ats");
+        }
+        return json.writeValueAsString(document);
     }
 
     private StoredVariant read(UserId owner, UUID id, String document, int schemaVersion, long version) {
         if (schemaVersion != VariantDto.SCHEMA_VERSION) {
             throw new IllegalStateException("unsupported variant schema version " + schemaVersion);
         }
-        return new StoredVariant(json.readValue(document, VariantDto.class).toDomain(id, owner), version);
+        ObjectNode node = (ObjectNode) json.readTree(document);
+        JsonNode template = node.remove(TEMPLATE_V2);
+        if (template != null && template.isString()) {
+            node.set("template", template);
+        }
+        return new StoredVariant(json.treeToValue(node, VariantDto.class).toDomain(id, owner), version);
     }
 }

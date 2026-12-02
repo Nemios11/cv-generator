@@ -6,7 +6,7 @@ import java.time.YearMonth;
 
 /**
  * Fixed texts and formats of the exported CV, per language. They match the
- * ATS view of the frontend (frontend/src/i18n).
+ * views of the frontend (frontend/src/i18n).
  */
 record CvText(
         String experience,
@@ -15,6 +15,7 @@ record CvText(
         String education,
         String certifications,
         String languages,
+        String project,
         String present,
         String native_,
         String privacy) {
@@ -26,6 +27,7 @@ record CvText(
             "Formazione",
             "Certificazioni",
             "Lingue",
+            "PROGETTO",
             "oggi",
             "madrelingua",
             "Autorizzo il trattamento dei dati personali contenuti nel presente curriculum vitae ai sensi del "
@@ -38,6 +40,7 @@ record CvText(
             "Education",
             "Certifications",
             "Languages",
+            "PROJECT",
             "Present",
             "native",
             "I authorize the processing of the personal data contained in this CV pursuant to Legislative "

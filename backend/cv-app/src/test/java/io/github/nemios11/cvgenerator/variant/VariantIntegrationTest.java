@@ -179,6 +179,66 @@ class VariantIntegrationTest {
     }
 
     @Test
+    void portfolioIsStoredSoThePreviousVersionStillReadsIt() throws Exception {
+        RequestPostProcessor jo = jwt().jwt(t -> t.subject("jo"));
+        String id = create(jo, "{\"name\": \"For people\", \"language\": \"en\", \"template\": \"portfolio\"}");
+        mvc.perform(get("/api/variants/" + id).with(jo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.template").value("portfolio"));
+
+        // Rollback safety (ADR 0011): the previous version accepts only "ats" in
+        // "template" and ignores fields it does not know.
+        String document = jdbc.sql("SELECT document::text FROM cv_variant WHERE id = :id")
+                .param("id", java.util.UUID.fromString(id)).query(String.class).single();
+        assertThat((String) JsonPath.read(document, "$.template")).isEqualTo("ats");
+        assertThat((String) JsonPath.read(document, "$." + JdbcVariantStore.TEMPLATE_V2)).isEqualTo("portfolio");
+
+        // Back to ATS: no trace of the new field.
+        mvc.perform(put("/api/variants/" + id).with(jo).header("If-Match", "\"0\"")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"For people\", \"language\": \"en\", \"template\": \"ats\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.template").value("ats"));
+        document = jdbc.sql("SELECT document::text FROM cv_variant WHERE id = :id")
+                .param("id", java.util.UUID.fromString(id)).query(String.class).single();
+        assertThat(document).doesNotContain(JdbcVariantStore.TEMPLATE_V2);
+
+        mvc.perform(post("/api/variants").with(jo).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"CV\", \"language\": \"en\", \"template\": \"fancy\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.field").value("template"));
+    }
+
+    @Test
+    void exportsThePortfolioTemplate() throws Exception {
+        RequestPostProcessor kim = jwt().jwt(t -> t.subject("kim"));
+        mvc.perform(put("/api/profile").with(kim).contentType(MediaType.APPLICATION_JSON)
+                .content(ProfileFixtures.VALID)).andExpect(status().isCreated());
+        String id = create(kim, "{\"name\": \"People\", \"language\": \"en\", \"template\": \"portfolio\"}");
+
+        byte[] pdf = mvc.perform(get("/api/variants/" + id + "/cv.pdf").with(kim))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        try (PDDocument doc = Loader.loadPDF(pdf)) {
+            String text = new PDFTextStripper().getText(doc);
+            // Portfolio: headings as written (not upper case) and numbered.
+            assertThat(text).contains("01 Experience", "02 Languages", "I design microservices");
+            assertThat(doc.getDocumentCatalog().getStructureTreeRoot()).isNotNull();
+        }
+
+        byte[] docx = mvc.perform(get("/api/variants/" + id + "/cv.docx").with(kim))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        try (XWPFDocument doc = new XWPFDocument(new ByteArrayInputStream(docx))) {
+            List<String> paragraphs = doc.getParagraphs().stream().map(XWPFParagraph::getText).toList();
+            assertThat(paragraphs).contains("Experience");
+            XWPFParagraph heading = doc.getParagraphs().stream()
+                    .filter(p -> p.getText().equals("Experience")).findFirst().orElseThrow();
+            assertThat(heading.getRuns().getFirst().getColor()).isEqualTo("6D28D9");
+        }
+    }
+
+    @Test
     void exportWithoutAProfileIs404() throws Exception {
         RequestPostProcessor ivy = jwt().jwt(t -> t.subject("ivy"));
         String id = create(ivy, BACKEND);

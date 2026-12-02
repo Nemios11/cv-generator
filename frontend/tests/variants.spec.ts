@@ -79,3 +79,44 @@ test('own texts fall back to the profile and the CV can be deleted', async ({ pa
   await expect(variantLink(page, 'Backend Java')).toHaveCount(0);
   await expect(page.getByText('You have no targeted CVs yet')).toBeVisible();
 });
+
+test('a Portfolio CV previews in the dark design of the site', async ({ page }) => {
+  await variantLink(page, 'Backend Java').click();
+  await expect(page.getByLabel('Template')).toHaveValue('ats');
+  await page.getByLabel('Template').selectOption('portfolio');
+  await page.getByRole('button', { name: 'Preview' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-template', 'portfolio');
+  await expect(page.locator('main.page')).toHaveClass(/portfolio/);
+  await page.getByRole('button', { name: 'Back to the CV' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('CV saved.')).toBeVisible();
+  await expect(page.getByLabel('Template')).toHaveValue('portfolio');
+});
+
+test('suggestions by role hide the entries without related technologies', async ({ page }) => {
+  await page.getByRole('button', { name: 'New CV' }).click();
+  const role = page.locator('#variant-role');
+  await role.getByLabel('Role').selectOption({ label: 'Frontend' });
+  // The demo profile has no frontend technology: nothing preselected, both jobs would go.
+  await expect(role.getByRole('checkbox', { name: 'Java', exact: true })).not.toBeChecked();
+  await expect(role.getByText('2 entries would be hidden:')).toBeVisible();
+
+  // Backend preselects Java, Spring Boot, PostgreSQL and Kafka: nothing to hide.
+  await role.getByLabel('Role').selectOption({ label: 'Backend' });
+  await expect(role.getByRole('checkbox', { name: 'Kafka' })).toBeChecked();
+  await expect(role.getByText('No entry to hide with these technologies.')).toBeVisible();
+
+  // Only Kafka: the Acme job (Java, Spring Boot, PostgreSQL) goes.
+  for (const tech of ['Java', 'Spring Boot', 'PostgreSQL']) {
+    await role.getByRole('checkbox', { name: tech, exact: true }).uncheck();
+  }
+  await expect(role.getByText('1 entry would be hidden:')).toBeVisible();
+  await expect(role.getByRole('listitem')).toHaveText(['Backend developer @ Acme Software']);
+  await role.getByRole('button', { name: 'Apply to the selection' }).click();
+
+  // Applied to the usual selection, still editable; the default name becomes the role.
+  await expect(page.getByRole('checkbox', { name: 'Backend developer @ Acme Software' })).not.toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Software developer @ Example Consulting' })).toBeChecked();
+  await expect(page.getByLabel('Name')).toHaveValue('Backend');
+  await expect(page.getByText('Unsaved changes')).toBeVisible();
+});

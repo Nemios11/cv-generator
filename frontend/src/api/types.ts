@@ -94,7 +94,7 @@ export interface VariantDto {
   id?: string;
   name: string;
   language: "it" | "en";
-  template?: "ats";
+  template?: "ats" | "portfolio";
   /** Replaces the profile headline in this CV; empty/null uses the profile one. */
   headline?: string | null;
   summary?: string | null;
