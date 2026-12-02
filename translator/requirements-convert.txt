@@ -3,4 +3,4 @@
 # torch comes from the CPU-only index, installed separately in the Containerfile.
 ctranslate2==4.9.0
 sentencepiece==0.2.3
-transformers==4.57.6
+transformers==5.23.0
