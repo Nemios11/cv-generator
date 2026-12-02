@@ -28,7 +28,8 @@ I dati reali usati durante la prototipazione non devono mai finire nel repositor
   e cancellazione dell'account con tutti i dati (art. 17), entro la prima release usabile da terzi.
 - **Import LinkedIn (M4):** solo dall'archivio ZIP che l'utente scarica da LinkedIn con la funzione
   "Ottieni una copia dei tuoi dati". **Nessuno scraping**, vietato dai termini d'uso di LinkedIn.
-  L'archivio si elabora e si scarta senza conservarlo.
+  L'archivio si legge nel browser e non viene caricato: si leggono solo i file del profilo, mai
+  messaggi o contatti, e al server arriva solo il profilo salvato ([ADR 0010](0010-import-linkedin.md)).
 - **Sicurezza:** porte locali esposte solo su `127.0.0.1`, credenziali di sviluppo sovrascrivibili via `.env`,
   header di sicurezza sulle API ed errori senza stack trace.
 

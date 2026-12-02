@@ -28,7 +28,7 @@ test('the landing page is translated', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Accedi' })).toBeVisible();
 });
 
-for (const path of ['/', '/demo', '/demo/editor', '/demo/variants']) {
+for (const path of ['/', '/demo', '/demo/editor', '/demo/variants', '/demo/import']) {
   test(`${path} loads no third-party resources`, async ({ page }) => {
     const external = collectThirdPartyRequests(page);
     await page.goto(path, { waitUntil: 'networkidle' });
