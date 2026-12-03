@@ -29,6 +29,8 @@ const resources = {
         "Autorizzo il trattamento dei dati personali contenuti nel presente curriculum vitae ai sensi del D.Lgs. 196/2003 e del Regolamento UE 2016/679 (GDPR).",
       // App shell
       loading: "Caricamento…",
+      retry: "Riprova",
+      appNav: "Azioni principali",
       landingTitle: "Il tuo CV, sempre aggiornato",
       landingIntro:
         "Inserisci una volta il tuo percorso professionale e genera CV mirati in italiano e inglese, in versione ATS e Portfolio.",
@@ -85,6 +87,8 @@ const resources = {
         "I authorize the processing of the personal data contained in this CV pursuant to Legislative Decree 196/2003 and EU Regulation 2016/679 (GDPR).",
       // App shell
       loading: "Loading…",
+      retry: "Try again",
+      appNav: "Main actions",
       landingTitle: "Your CV, always up to date",
       landingIntro:
         "Enter your career history once and generate targeted CVs in Italian and English, in ATS and Portfolio versions.",

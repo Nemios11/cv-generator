@@ -149,11 +149,11 @@ export function Workspace() {
 
   return (
     <>
-      <div className="app-bar">
-        <span>{state ? t("greeting", { name: greetingName }) : t("loading")}</span>
-        <div className="app-actions">
+      <header className="app-bar">
+        <span className="app-greeting">{state ? t("greeting", { name: greetingName }) : t("loading")}</span>
+        <nav className="app-actions" aria-label={t("appNav")}>
           {state?.profile && !editing ? (
-            <button type="button" disabled={busy} onClick={() => go("edit")}>
+            <button type="button" className="primary" disabled={busy} onClick={() => go("edit")}>
               {t("editor.edit")}
             </button>
           ) : null}
@@ -172,9 +172,19 @@ export function Workspace() {
               {t("import.open")}
             </button>
           ) : null}
-          <button type="button" disabled={busy || !state || view !== "cv"} onClick={() => fileInput.current?.click()}>
-            {t("importJson")}
-          </button>
+          {view === "cv" ? (
+            <>
+              <button type="button" disabled={busy || !state} onClick={() => fileInput.current?.click()}>
+                {t("importJson")}
+              </button>
+              <button type="button" disabled={busy || !state?.profile} onClick={onExport}>
+                {t("exportJson")}
+              </button>
+              <button type="button" className="danger" disabled={busy || !state?.profile} onClick={onDelete}>
+                {t("deleteProfile")}
+              </button>
+            </>
+          ) : null}
           <input
             ref={fileInput}
             type="file"
@@ -187,20 +197,28 @@ export function Workspace() {
               if (file) void onImport(file);
             }}
           />
-          <button type="button" disabled={busy || !state?.profile || view !== "cv"} onClick={onExport}>
-            {t("exportJson")}
-          </button>
-          <button type="button" disabled={busy || !state?.profile || view !== "cv"} onClick={onDelete}>
-            {t("deleteProfile")}
-          </button>
-          <button type="button" onClick={() => void auth.signoutRedirect()}>
+          <button type="button" className="push-end" onClick={() => void auth.signoutRedirect()}>
             {t("signOut")}
           </button>
-        </div>
-      </div>
+        </nav>
+      </header>
       {message && view === "cv" ? (
         <p className={`notice ${message.kind}`} role={message.kind === "error" ? "alert" : "status"}>
           {message.text}
+        </p>
+      ) : null}
+      {!state && view === "cv" && !message ? (
+        <div className="skeleton" role="status" aria-label={t("loading")} aria-busy="true">
+          <span />
+          <span />
+          <span />
+        </div>
+      ) : null}
+      {!state && message?.kind === "error" ? (
+        <p className="load-retry">
+          <button type="button" className="primary" onClick={() => window.location.reload()}>
+            {t("retry")}
+          </button>
         </p>
       ) : null}
       {state && editing && (imported || state.profile) ? (
