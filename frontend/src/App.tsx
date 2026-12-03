@@ -102,7 +102,7 @@ function DemoEditor({ start = "edit" }: { start?: "edit" | "linkedin" }) {
         <div className="app-actions">
           {mode === "cv" ? (
             <>
-              <button type="button" onClick={() => setMode("edit")}>
+              <button type="button" className="primary" onClick={() => setMode("edit")}>
                 {t("editor.edit")}
               </button>
               <button type="button" onClick={() => setMode("linkedin")}>

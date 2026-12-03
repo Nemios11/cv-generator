@@ -52,6 +52,7 @@
 
 button.primary,
 .app-actions button {
+    min-height: 36px;
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -83,7 +84,10 @@ button:disabled {
 
 button:focus-visible,
 a:focus-visible,
-input:focus-visible {
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 3px;
 }
@@ -103,7 +107,95 @@ input:focus-visible {
 .app-actions {
     display: flex;
     flex-wrap: wrap;
+    flex: 1;
     gap: 8px;
+}
+
+.app-actions .push-end {
+    margin-left: auto;
+}
+
+.app-greeting {
+    overflow-wrap: anywhere;
+}
+
+/* The main action of the screen stands out from the secondary ones. */
+.app-actions button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #14091e;
+    font-weight: 600;
+}
+
+.app-actions button.primary:hover:not(:disabled) {
+    background: #d77bff;
+    border-color: #d77bff;
+}
+
+/* Destructive action: quiet until hovered. */
+.app-actions button.danger {
+    border-color: transparent;
+    color: #ff9db3;
+}
+
+.app-actions button.danger:hover:not(:disabled) {
+    border-color: #ff9db3;
+}
+
+.skeleton {
+    max-width: 1024px;
+    margin: 48px auto;
+    padding: 0 28px;
+    display: grid;
+    gap: 16px;
+}
+
+.skeleton span {
+    height: 20px;
+    border-radius: 8px;
+    background: var(--glass);
+    animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+.skeleton span:first-child {
+    height: 44px;
+    width: 55%;
+}
+
+.skeleton span:last-child {
+    width: 75%;
+}
+
+.load-retry {
+    max-width: 1024px;
+    margin: 16px auto;
+    padding: 0 28px;
+}
+
+@keyframes skeleton-pulse {
+    50% {
+        opacity: 0.4;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .skeleton span {
+        animation: none;
+    }
+}
+
+@media (max-width: 600px) {
+    .app-bar {
+        padding: 12px 16px;
+    }
+
+    .app-actions button {
+        min-height: 44px;
+    }
+
+    .app-actions .push-end {
+        margin-left: 0;
+    }
 }
 
 .notice {
@@ -158,6 +250,17 @@ body[data-template="ats"] .notice {
 body[data-template="ats"] .app-actions button {
     color: #1a202c;
     border-color: #a0aec0;
+}
+
+body[data-template="ats"] .app-actions button.primary {
+    background: #1a202c;
+    border-color: #1a202c;
+    color: #fff;
+}
+
+body[data-template="ats"] .app-actions button.danger {
+    color: #9b1c31;
+    border-color: transparent;
 }
 
 @media print {
