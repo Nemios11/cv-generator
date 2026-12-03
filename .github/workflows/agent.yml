@@ -56,6 +56,12 @@ jobs:
         env:
           CONTAINER_ENGINE: docker
           GH_TOKEN: ${{ steps.token.outputs.token }}
+          # Same identity as the agent job: with GH_TOKEN already set,
+          # agent.sh does not mint the token and so does not set it itself.
+          GIT_AUTHOR_NAME: ${{ steps.bot.outputs.name }}
+          GIT_AUTHOR_EMAIL: ${{ steps.bot.outputs.email }}
+          GIT_COMMITTER_NAME: ${{ steps.bot.outputs.name }}
+          GIT_COMMITTER_EMAIL: ${{ steps.bot.outputs.email }}
         run: bash sandbox/agent.sh --build --selftest --ref "$GITHUB_REF_NAME"
 
       - name: Agent job
